@@ -124,3 +124,21 @@ drop policy if exists ghi_am_read on storage.objects;
 create policy ghi_am_read on storage.objects for select to authenticated
   using (bucket_id = 'ghi-am' and ((select public.my_role()) = 'admin'
          or ((storage.foldername(name))[1] = (select auth.uid())::text and (select public.my_role()) = 'learner')));
+
+-- Hồ sơ cá nhân
+alter table public.profiles add column if not exists avatar text not null default '';
+alter table public.profiles add column if not exists goal text not null default '';
+
+create or replace function public.update_my_profile(new_name text, new_avatar text, new_goal text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if length(trim(coalesce(new_name, ''))) not between 1 and 40 then raise exception 'ten-khong-hop-le'; end if;
+  if length(coalesce(new_avatar, '')) > 16 or length(coalesce(new_goal, '')) > 200 then raise exception 'qua-dai'; end if;
+  update public.profiles
+    set name = trim(new_name), avatar = coalesce(new_avatar, ''), goal = trim(coalesce(new_goal, ''))
+    where id = auth.uid() and role in ('learner', 'admin');
+  if not found then raise exception 'khong-co-quyen'; end if;
+end $$;
+revoke execute on function public.update_my_profile(text, text, text) from public, anon;
+grant execute on function public.update_my_profile(text, text, text) to authenticated;
+notify pgrst, 'reload schema';

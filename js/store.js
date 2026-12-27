@@ -7,7 +7,9 @@ export const local = { read, write, drop: k => { try { localStorage.removeItem(k
 function demo() {
   const P = [{ id: "demo-hv", email: "", name: "Người học thử", role: "learner" }, { id: "demo-ad", email: "", name: "Admin", role: "admin" }];
   return {
-    async profile() { return P.find(p => p.id === read("demo.who")) || null; },
+    async profile() { const p = P.find(p => p.id === read("demo.who")); return p ? { ...p, ...read("demo.me." + p.id, {}) } : null; },
+    async saveMe(p) { write("demo.me." + read("demo.who"), p); },
+    async newPassword() { throw Error("Chế độ dùng thử không có mật khẩu."); },
     async signInDemo(role) { write("demo.who", role === "admin" ? "demo-ad" : "demo-hv"); },
     async signOut() { local.drop("demo.who"); },
     async events(uid) { return read("demo.events", []).filter(e => e.learner_id === uid); },
@@ -22,7 +24,7 @@ function demo() {
     async aiMark() { throw Error("Chế độ dùng thử không có Gemini."); },
     async mark(id, patch) { write("demo.subs", read("demo.subs", []).map(s => s.id === id ? { ...s, ...patch } : s)); },
     async audioUrl(p) { return p; },
-    async people() { return P.filter(p => p.role !== "admin"); },
+    async people() { return P.filter(p => p.role !== "admin").map(p => ({ ...p, ...read("demo.me." + p.id, {}) })); },
     async setPerson() {},
     async note(uid) { return read("demo.note." + uid, ""); },
     async saveNote(uid, body) { write("demo.note." + uid, body); },
@@ -44,6 +46,14 @@ function remote() {
     async signIn(email, password) {
       const { error } = await sb.auth.signInWithPassword({ email, password });
       if (error) throw Error(error.code === "invalid_credentials" ? "Email hoặc mật khẩu chưa đúng." : "Chưa đăng nhập được. Kiểm tra mạng rồi thử lại.");
+    },
+    async saveMe(p) {
+      const { error } = await sb.rpc("update_my_profile", { new_name: p.name, new_avatar: p.avatar, new_goal: p.goal });
+      if (error) throw Error(error.code === "PGRST202" ? "Phần hồ sơ chưa được bật. Nhờ admin chạy tệp cap-nhat-1.sql trong Supabase." : "Chưa lưu được. Kiểm tra mạng rồi thử lại.");
+    },
+    async newPassword(password) {
+      const { error } = await sb.auth.updateUser({ password });
+      if (error) throw Error({ same_password: "Mật khẩu mới phải khác mật khẩu đang dùng.", weak_password: "Mật khẩu này quá dễ đoán. Thử mật khẩu dài hơn.", reauthentication_needed: "Đăng xuất, đăng nhập lại rồi đổi mật khẩu." }[error.code] || "Chưa đổi được mật khẩu. Thử lại sau.");
     },
     async signOut() { await sb.auth.signOut({ scope: "local" }); },
     async events(uid) { return all(() => sb.from("events").select("id,learner_id,at,data").eq("learner_id", uid).order("at").order("id")); },

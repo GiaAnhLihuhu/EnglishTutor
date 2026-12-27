@@ -12,15 +12,15 @@ const last = (a, n) => a.slice(-n);
 const rate = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
 
 export function replay(events, subs = []) {
-  const st = { units: 0, skills: {}, lessons: {}, tests: {}, errors: [], answers: 0, right: 0, days: {}, lastAt: null };
+  const st = { units: 0, skills: {}, lessons: {}, tests: {}, errors: [], open: [], answers: 0, right: 0, days: {}, lastAt: null };
   const sessions = {};
   const skill = k => st.skills[k] ||= { k, introduced: false, guided: [], free: [], seen: {}, step: 0, due: null, passes: 0, fresh: false, lastFail: false, lastUnit: 0 };
   const list = [...events].sort((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : a.id < b.id ? -1 : 1);
   for (const { at, data: e } of list) {
     st.lastAt = at;
-    const day = localDay(at);
-    st.days[day] = (st.days[day] || 0) + 1;
-    const s = sessions[e.session] ||= { review: {}, touched: new Set() };
+    const s = sessions[e.session] ||= { review: {}, touched: new Set(), lesson: e.lesson, answered: {} };
+    if (e.type === "start") { Object.assign(s, { id: e.session, at, kind: e.kind, steps: e.steps }); continue; }
+    if (e.type === "answer") { const day = localDay(at); st.days[day] = (st.days[day] || 0) + 1; s.answered[e.item] = e.ok; s.lastAt = at; }
     if (e.type === "answer") {
       const k = skill(e.skill);
       const fresh = !k.seen[e.item];
@@ -64,6 +64,10 @@ export function replay(events, subs = []) {
       }
     }
   }
+  // Bài dở: lần mở gần nhất của mỗi bài, nếu chưa làm xong.
+  const newest = {};
+  for (const s of Object.values(sessions)) if (s.steps && (!newest[s.lesson] || newest[s.lesson].at < s.at)) newest[s.lesson] = s;
+  st.open = Object.values(newest).filter(s => !s.done && Object.keys(s.answered).length).sort((a, b) => a.lastAt < b.lastAt ? 1 : -1);
   const approved = new Set(subs.filter(s => verdict(s) === "pass").flatMap(s => s.skills));
   for (const k of Object.values(st.skills)) {
     k.g = rate(last(k.guided, 10)); k.f = rate(last(k.free, 10)); k.approved = approved.has(k.k);

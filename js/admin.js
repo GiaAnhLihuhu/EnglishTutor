@@ -2,13 +2,15 @@ import { h, show, pct, when, toast } from "./ui.js";
 import { store, isDemo } from "./store.js";
 import { replay, STATUS, localDay } from "./engine.js";
 import { skillInfo } from "./content.js";
-import { initShared, skillList, errorList, subCard } from "./learner.js";
+import { initShared, skillList, errorList, subCard, hello, face, lookBody } from "./learner.js";
+let me, all, evs = new Map();
 let ix, people = [], data = new Map(), subs = [];
-export async function start() { ({ ix } = await initShared()); await refresh(); }
+export async function start(p) { me = p; ({ ix, all } = await initShared()); await refresh(); }
 export async function refresh() {
   [people, subs] = await Promise.all([store.people(), store.subs()]);
   const ls = people.filter(p => p.role === "learner");
   const ev = await Promise.all(ls.map(p => store.events(p.id)));
+  evs = new Map(ls.map((p, i) => [p.id, ev[i]]));
   data = new Map(ls.map((p, i) => [p.id, replay(ev[i], subs.filter(s => s.learner_id === p.id))]));
 }
 const name = p => p.name || p.email;
@@ -18,8 +20,9 @@ export const pendingCount = () => pend().length;
 
 export function home() {
   const ls = people.filter(p => p.role === "learner"), wait = people.filter(p => p.role === "pending");
-  show(h("h1", null, "Người học"),
-    pend().length > 0 && h("p", null, h("a", { href: "#/cham" }, `Có ${pend().length} bài bạn chưa chấm`)),
+  show(h("section.banner", null, hello(me, ls.length ? `Bạn đang theo dõi ${ls.length} người học.` : "Chưa có người học nào."),
+      pend().length > 0 && h("div.now", null, h("div", null, h("h2", null, `${pend().length} bài bạn chưa chấm`), h("p", null, "Bài bạn không chấm sẽ dùng kết quả của Gemini.")), h("a.main", { href: "#/cham" }, "Chấm bài"))),
+    h("h2", null, "Người học"),
     ls.length ? h("div.scroll", null, h("table", null, h("thead", null, h("tr", null, ["Tên", "Đang học", "Bài đã xong", "Tỷ lệ đúng", "Lỗi chưa sửa", "Học gần nhất"].map(t => h("th", null, t)))),
       h("tbody", null, ls.map(p => { const st = data.get(p.id), n = nowAt(st); return h("tr", null, h("td", null, h("a", { href: "#/nguoi/" + p.id }, name(p))), h("td", null, n ? `${n.module} ${n.title}` : "Hết bài hiện có"), h("td", null, `${Object.keys(st.lessons).length}/${ix.lessons.length}`), h("td", null, st.answers ? pct(st.right / st.answers) : "–"), h("td", null, st.errors.filter(e => e.state !== "done").length), h("td", null, when(st.lastAt))); })))) : h("p", null, "Chưa có người học. Tạo tài khoản trong Supabase, mục Authentication, rồi quay lại đây để cho phép học."),
     wait.length > 0 && h("section", null, h("h2", null, "Tài khoản chờ cho phép"), wait.map(p => {
@@ -35,18 +38,23 @@ export async function person(id) {
   const ta = h("textarea.in", { rows: 4, "aria-label": "Ghi chú", placeholder: "Chỉ admin thấy ghi chú này" });
   store.note(id).then(t => ta.value = t).catch(() => { ta.disabled = true; ta.placeholder = "Chưa tải được ghi chú. Tải lại trang để thử lại."; });
   const cnt = {}; Object.values(st.skills).forEach(k => cnt[k.status] = (cnt[k.status] || 0) + 1);
-  show(h("a.quiet", { href: "#/" }, "Tất cả người học"), h("h1", null, name(p)),
+  show(h("a.back", { href: "#/" }, "Tất cả người học"), h("div.hello", null, face(p), h("div", null, h("h1", null, name(p)), p.goal && h("p", null, `Mục tiêu: ${p.goal}`))),
     h("dl.facts", null, [["Số lần học", st.units], ["Bài đã xong", `${Object.keys(st.lessons).length}/${ix.lessons.length}`], ["Tỷ lệ đúng", st.answers ? pct(st.right / st.answers) : "–"], ["Thành thạo", cnt.mastered || 0], ["Cần ôn lại", cnt.review || 0], ["Học gần nhất", when(st.lastAt)]].map(([a, b]) => h("div", null, h("dt", null, a), h("dd", null, b)))),
     h("section", null, h("h2", null, "Số câu trả lời trong 14 ngày"), h("div.days", { role: "img", "aria-label": days.map(([d, n]) => `${d.getDate()}/${d.getMonth() + 1}: ${n}`).join(", ") }, days.map(([d, n]) => h("div", { title: `${d.getDate()}/${d.getMonth() + 1}: ${n} câu` }, h("span", null, n || ""), h("i", { style: `height:${n / dm * 72}px` }), h("small", null, d.getDate()))))),
     h("section", null, h("h2", null, "Lỗi hay gặp nhất"), top.length ? h("ul.bars", null, top.map(([t, n]) => h("li", null, h("span", null, t), h("i", { style: `width:${n / max * 100}%` }), h("b", null, n)))) : h("p.soft", null, "Chưa có lỗi nào.")),
     h("section", null, h("h2", null, "Mức độ từng phần"), skillList(st, true)),
+    h("section", null, h("h2", null, "Bài đã làm"), h("ul.rows", null, ix.lessons.filter(l => st.lessons[l.id] || st.tests[l.id]).map(l => h("li", null, h("div", null, h("b", null, l.title), h("span", null, `Đúng ${pct(st.tests[l.id] ? st.tests[l.id].last : st.lessons[l.id].score)}`)), h("a.second", { href: `#/nguoi/${id}/${l.id}` }, "Xem bài làm"))))),
     h("section", null, h("h2", null, "Bài đã nộp"), subs.filter(s => s.learner_id === id).reverse().map(s => s.status === "pending" ? marker(s) : subCard(s)), !subs.some(s => s.learner_id === id) && h("p.soft", null, "Chưa nộp bài nào.")),
     h("section", null, h("h2", null, "Sổ lỗi"), errorList(st.errors, 30)),
     h("section", null, h("h2", null, "Ghi chú"), ta, h("button.main", { onclick: async () => { try { await store.saveNote(id, ta.value); toast("Đã lưu ghi chú."); } catch { toast("Chưa lưu được. Thử lại."); } } }, "Lưu ghi chú")));
 }
+export function personWork(id, lid) {
+  const p = people.find(x => x.id === id), L = all.get(lid); if (!p || !L || !evs.has(id)) return location.hash = "#/";
+  show(h("a.back", { href: "#/nguoi/" + id }, name(p)), h("h1", null, L.title), lookBody(L, evs.get(id), subs.filter(s => s.learner_id === id)));
+}
 export function mark() {
   const list = pend();
-  show(h("h1", null, "Chấm bài"), list.length > 0 && h("p", null, "Kết quả của bạn được ưu tiên hơn Gemini. Bài bạn không chấm sẽ dùng kết quả của Gemini."), !list.length && h("p", null, "Bạn đã chấm hết các bài."), list.map(s => h("div", null, h("h2", null, name(people.find(p => p.id === s.learner_id) || { name: "Người học" })), marker(s))));
+  show(h("h1", null, "Chấm bài"), list.length > 0 && h("p", null, "Kết quả của bạn được ưu tiên hơn Gemini. Bài bạn không chấm sẽ dùng kết quả của Gemini."), !list.length && h("p", null, "Bạn đã chấm hết các bài."), list.map(s => h("div.box", null, h("h2", null, name(people.find(p => p.id === s.learner_id) || { name: "Người học" })), marker(s))));
 }
 const TAGS = ["Thiếu -s/-es", "To be", "Thiếu từ", "Trật tự từ", "Từ loại", "Từ vựng", "Chính tả", "Dấu câu, viết hoa", "Phát âm", "Thì", "Giới từ", "Khác"];
 function marker(s) {

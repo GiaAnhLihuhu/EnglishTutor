@@ -49,6 +49,13 @@ export function vocabItems(L, kinds) {
     return { ...base, t: "gap", q: `Điền từ tiếng Anh có nghĩa: ${w.vi}.`, en: blank.includes("___") ? blank : undefined, a: [w.word] };
   }));
 }
+// Tìm lại câu hỏi từ mã đã lưu trong nhật ký.
+export function findItem(all, id) {
+  const [les, sec, ...rest] = id.split("/");
+  const L = all.get(les); if (!L) return null;
+  if (sec === "tu") { const kind = rest.at(-1), word = rest.slice(0, -1).join("/"); return vocabItems({ ...L, words: L.words }, [kind]).find(x => x.id === `${les}/tu/${word}/${kind}`) || null; }
+  return L[sec]?.[+rest[0]] || null;
+}
 export function poolMaker(all) {
   const m = new Map();
   for (const L of all.values()) if (L.kind === "lesson") { m.set(L.skill, L.review); m.set(L.vskill, vocabItems(L, ["go", "nghe"])); }
