@@ -36,18 +36,18 @@ function route() {
   if (!me || !NAV[me.role]) return;
   if ("speechSynthesis" in window) speechSynthesis.cancel();
   const [, a = "", b, c] = location.hash.split("/");
-  document.body.classList.toggle("focus", a === "hoc" || a === "nop");
+  document.body.classList.toggle("focus", a === "hoc" || a === "nop" || a === "lam-lai");
   for (const l of document.querySelectorAll("#nav a")) l.toggleAttribute("aria-current", l.getAttribute("href") === "#/" + a);
   if (a === "ho-so") return learner.profile(me, () => { nav(); route(); }, out);
   if (me.role === "admin") return a === "nguoi" && c ? admin.personWork(b, c) : a === "nguoi" ? admin.person(b) : a === "cham" ? admin.mark() : admin.home();
-  return a === "hoc" ? learner.lesson(b) : a === "nop" ? learner.task(b) : a === "on" ? learner.review() : a === "loi" ? learner.errors() : a === "da-lam" ? learner.work(b) : a === "xem" ? learner.look(b) : learner.home();
+  return a === "hoc" ? learner.lesson(b) : a === "lam-lai" ? learner.again(b) : a === "nop" ? learner.task(b) : a === "on" ? learner.review() : a === "loi" ? learner.errors() : a === "da-lam" ? learner.work(b) : a === "xem" ? learner.look(b) : learner.home();
 }
 addEventListener("hashchange", route);
 addEventListener("online", () => me?.role === "learner" && flush(me.id));
 // Mở lại trang trên máy khác: lấy tiến độ mới nhất, trừ khi đang giữa bài.
 document.addEventListener("visibilitychange", async () => {
   if (document.hidden || !me || !NAV[me.role]) return;
-  if (/^#\/(hoc|nop|nguoi|cham|ho-so)/.test(location.hash) || document.querySelector("form.q")) return;
+  if (/^#\/(hoc|nop|lam-lai|nguoi|cham|ho-so)/.test(location.hash) || document.querySelector("form.q")) return;
   try { await (me.role === "admin" ? admin : learner).refresh(); route(); } catch {}
 });
 boot();

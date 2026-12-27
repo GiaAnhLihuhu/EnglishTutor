@@ -1,6 +1,6 @@
 # Kịch bản tiếng Anh
 
-Web học tiếng Anh từ A1 đến A2, chạy trên GitHub Pages và dùng Supabase để đăng nhập, lưu tiến độ. Bài tự viết và tự nói được Gemini chấm, admin có thể chấm lại.
+Web học tiếng Anh từ A1 đến A2, chạy trên GitHub Pages và dùng Supabase để đăng nhập, lưu tiến độ. Bài tự viết và tự nói được Gemini chấm, admin có thể chấm lại. Câu gõ trong bài được so với đáp án mẫu trước, câu nào không khớp thì Gemini xét lại.
 
 ## Cài đặt Supabase
 

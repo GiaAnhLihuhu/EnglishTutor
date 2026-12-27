@@ -3,6 +3,7 @@ import { store, isDemo, queue, flush, waiting, local } from "./store.js";
 import { replay, verdict, buildReview, dueSkills, pick, shuffle, STATUS, NEED } from "./engine.js";
 import { loadIndex, loadAll, vocabItems, poolMaker, findItem, skillInfo } from "./content.js";
 import { question } from "./question.js";
+import { recorder } from "./recorder.js";
 
 let me, ix, all, pool, events = [], subs = [], st;
 export async function start(profile) {
@@ -39,8 +40,7 @@ function resumeOf(id) {
   if (here?.id === log.id && here.pos >= posOf(log)) return here;
   const steps = log.steps.map(([mode, v]) => mode === "card" ? { mode, ...(v === "g" ? { goals: true } : v === "w" ? { words: true } : v === "m" ? { mistakes: true } : { card: v }) } : { mode, x: findItem(all, v) });
   if (steps.some(x => x.mode !== "card" && !x.x)) return here;
-  const res = log.steps.filter(([m, v]) => m !== "card" && v in log.answered).map(([mode, v]) => ({ k: findItem(all, v).k, ok: log.answered[v], mode }));
-  return { id: log.id, kind: log.kind, lesson: id, steps, pos: posOf(log), res };
+  return { id: log.id, kind: log.kind, lesson: id, steps, pos: posOf(log) };
 }
 const posOf = o => o.steps.reduce((p, [m, v], i) => m !== "card" && v in o.answered ? i + 1 : p, 0);
 const goResume = id => id === "on" ? "#/on" : "#/hoc/" + id;
@@ -54,12 +54,12 @@ export function home() {
   show(
     h("section.banner", null, hello(me, doneN ? `Bạn đã xong ${doneN} trên ${ix.lessons.length} bài hiện có.` : "Cùng bắt đầu bài đầu tiên nhé."),
       n ? h("div.now", null, h("div", null, h("span", null, `${cur ? "Đang làm dở" : "Bài tiếp theo"}, module ${n.module}`), h("h2", null, n.title),
-        cur ? h("progress", { max: cur.steps.length, value: cur.pos, "aria-label": `Đã làm ${cur.pos} trên ${cur.steps.length} bước` }) : h("p", null, n.kind === "test" ? "Cần đúng ít nhất 80%." : due ? "Ôn vài câu bài cũ rồi học bài mới." : "Học mới, luyện tập, rồi tự nói hoặc viết.")),
+        cur ? h("progress", { max: cur.steps.length, value: cur.pos, "aria-label": `Đã làm ${cur.pos} trên ${cur.steps.length} bước` }) : h("p", null, n.kind === "test" ? "Được bao nhiêu điểm cũng học tiếp được." : due ? "Ôn vài câu bài cũ rồi học bài mới." : "Học mới, luyện tập, rồi tự nói hoặc viết.")),
         btn("#/hoc/" + n.id, cur ? "Làm tiếp" : n.kind === "test" ? "Làm bài kiểm tra" : "Bắt đầu học"))
         : h("div.now", null, h("div", null, h("h2", null, "Bạn đã học hết các bài hiện có"), h("p", null, "Ôn lại trong lúc chờ bài mới.")), btn("#/on", "Ôn tập"))),
-    (others.length > 0 || todo.length > 0) && h("section", null, h("h2", null, "Việc còn dở"), h("ul.rows", null,
+    (others.length > 0 || todo.length > 0) && h("section", null, h("h2", null, "Có thể làm tiếp"), h("ul.rows", null,
       others.map(o => rowItem(shown(o), `Đã làm ${o.pos}/${o.steps.length} bước`, btn(goResume(o.lesson), "Làm tiếp", "second"))),
-      todo.slice(0, 4).map(l => { const r = lastSub(l.id), T = all.get(l.id).task; return rowItem(l.title, r ? "Bài nộp cần làm lại" : T.kind === "speak" ? "Chưa nộp bài nói" : "Chưa nộp bài viết", btn("#/nop/" + l.id, r ? "Làm lại" : T.kind === "speak" ? "Ghi âm" : "Viết bài", "second")); })),
+      todo.slice(0, 4).map(l => { const r = lastSub(l.id), T = all.get(l.id).task; return rowItem(l.title, r ? "Có góp ý, muốn thì sửa lại" : T.kind === "speak" ? "Chưa nộp bài nói" : "Chưa nộp bài viết", btn("#/nop/" + l.id, r ? "Sửa lại" : T.kind === "speak" ? "Ghi âm" : "Viết bài", "second")); })),
       todo.length > 4 && h("p.soft", null, `Còn ${todo.length - 4} bài chưa nộp nữa.`)),
     h("section", null, h("h2", null, "Lộ trình"), h("div.path", null, ix.stages.map(stage))));
 }
@@ -75,8 +75,8 @@ function stage(s) {
       return h("details.mod", { open: now ? now.module === m.id : false }, h("summary", null, h("b", null, `${m.id} ${m.title}`), h("span.soft", null, `${d}/${ml.length}`)),
         h("ul.rows", null, ml.map(l => {
           const t = st.tests[l.id], ok = !!st.lessons[l.id], can = unlocked(l), r = !ok && resumeOf(l.id);
-          const meta = l.kind === "test" ? (ok ? `Đạt ${pct(t?.best ?? st.lessons[l.id].score)}` : t ? `Lần gần nhất ${pct(t.last)}` : "Bài kiểm tra") : ok ? STATUS[st.skills[l.skill]?.status || "learning"] : r ? `Đã làm ${r.pos}/${r.steps.length} bước` : can ? "Sẵn sàng" : "Học xong bài trước để mở";
-          return rowItem(l.title, meta, ok ? btn("#/xem/" + l.id, "Xem lại", "second") : can ? btn("#/hoc/" + l.id, r ? "Làm tiếp" : t ? "Làm lại" : "Học") : null, ok ? "done" : can ? "" : "lock");
+          const meta = l.kind === "test" ? (t ? `Đúng ${pct(t.best)}${t.best < NEED.free ? ", nên ôn thêm" : ""}` : "Bài kiểm tra") : ok ? STATUS[st.skills[l.skill]?.status || "learning"] : r ? `Đã làm ${r.pos}/${r.steps.length} bước` : can ? "Sẵn sàng" : "Học xong bài trước để mở";
+          return rowItem(l.title, meta, ok ? btn("#/xem/" + l.id, "Xem lại", "second") : can ? btn("#/hoc/" + l.id, r ? "Làm tiếp" : "Học") : null, ok ? "done" : can ? "" : "lock");
         }))); }),
     later.length > 0 && h("p.soft", null, "Sắp có: " + later.map(m => m.title.toLowerCase()).join(", ") + "."));
 }
@@ -85,31 +85,41 @@ function stage(s) {
 export function work(tab) {
   const seen = ix.lessons.filter(l => st.lessons[l.id] || st.tests[l.id]).reverse();
   const tabs = h("div.seg", null, h("a", { href: "#/da-lam", "aria-current": !tab }, "Bài học"), h("a", { href: "#/da-lam/nop", "aria-current": !!tab }, `Bài nộp (${subs.length})`));
-  if (tab) return show(h("h1", null, "Bài đã làm"), tabs, subs.length ? h("div.cards", null, [...subs].reverse().map(s => subCard(s))) : h("p", null, "Chưa có bài nộp. Cuối mỗi bài học có một bài nói hoặc viết."));
+  if (tab) return show(h("h1", null, "Bài đã làm"), tabs, subs.length ? h("div.cards", null, [...subs].reverse().map(s => subCard(s, fixBtn(s)))) : h("p", null, "Chưa có bài nộp. Cuối mỗi bài học có một bài nói hoặc viết."));
   show(h("h1", null, "Bài đã làm"), tabs, seen.length ? h("ul.rows", null, seen.map(l => {
     const d = st.lessons[l.id], t = st.tests[l.id], s = lastSub(l.id);
-    return rowItem(l.title, [`Đúng ${pct(t ? t.last : d.score)}`, d ? when(d.at) : "chưa đạt", s ? `bài nộp: ${SUB[verdict(s)].toLowerCase()}` : "chưa nộp bài"].join(", "), btn("#/xem/" + l.id, "Xem lại", "second"));
+    return rowItem(l.title, [`Đúng ${pct(t ? t.last : d.score)}`, d && when(d.at), s ? `bài nộp: ${SUB[verdict(s)].toLowerCase()}` : "chưa nộp bài"].filter(Boolean).join(", "), h("div.row", null, s && verdict(s) === "redo" && btn("#/nop/" + l.id, "Sửa bài nộp"), btn("#/xem/" + l.id, "Xem lại", "second")));
   })) : h("p", null, "Làm xong bài đầu tiên, bạn sẽ xem lại được ở đây."));
 }
 export function look(id) {
   const L = all.get(id); if (!L || !(st.lessons[id] || st.tests[id])) return location.hash = "#/da-lam";
   const s = lastSub(id);
   show(btn("#/da-lam", "Bài đã làm", "back"), h("h1", null, L.title),
-    h("div.row", null, h("button.second", { onclick: () => { local.drop(sessKey(id)); fresh = id; location.hash = "#/hoc/" + id; } }, L.kind === "test" ? "Làm lại bài kiểm tra" : "Học lại từ đầu"), L.task && (!s || verdict(s) === "redo") && btn("#/nop/" + id, "Nộp bài")),
-    lookBody(L, events, subs));
+    h("div.row", null, h("button.second", { onclick: () => { local.drop(sessKey(id)); fresh = id; location.hash = "#/hoc/" + id; } }, L.kind === "test" ? "Làm lại bài kiểm tra" : "Học lại từ đầu"), wrongOf(id).length > 0 && btn("#/lam-lai/" + id, "Làm lại câu sai", "second"), L.task && (!s || verdict(s) === "redo") && btn("#/nop/" + id, s ? "Sửa bài nộp" : "Nộp bài")),
+    lookBody(L, events, subs, fixBtn));
 }
 let fresh = null;
+// Các câu sai ở lần làm gần nhất. Làm lại là tùy chọn, không ảnh hưởng tới việc mở bài sau.
+function wrongOf(id) {
+  const mine = events.filter(e => e.data.lesson === id), end = mine.filter(e => e.data.type === "finish").at(-1)?.data.session;
+  return mine.filter(e => e.data.type === "answer" && e.data.session === end && !e.data.ok).map(e => findItem(all, e.data.item)).filter(Boolean);
+}
+export function again(id) {
+  const xs = all.get(id) ? wrongOf(id) : [];
+  if (!xs.length) return location.hash = "#/da-lam";
+  run({ id: crypto.randomUUID(), kind: "redo", lesson: id, steps: xs.map(x => ({ mode: "redo", x })), pos: 0 }, all.get(id));
+}
 // Dùng chung cho người học và admin.
-export function lookBody(L, evs, sb) {
+export function lookBody(L, evs, sb, fix) {
   const mine = evs.map(e => ({ at: e.at, ...e.data })).filter(e => e.lesson === L.id).sort((a, b) => a.at < b.at ? -1 : 1);
   const last = mine.filter(e => e.type === "finish").at(-1)?.session;
   const ans = mine.filter(e => e.type === "answer" && e.session === last);
   const wrong = ans.filter(e => !e.ok);
   const one = e => { const x = findItem(all, e.item); return h("li", { class: e.ok ? "ok" : "no" }, h("p", null, h("b", null, e.ok ? "Đúng. " : "Sai. "), x?.q || skillInfo(e.skill).name), x?.en && h("p.en", null, x.en), x?.say && h("div.line", null, h("p.en", null, x.say), speaker(x.say)), x?.s && h("p.en", null, x.s),
-    !e.ok && h("p", null, "Trả lời: ", h("span.en.wrongline", null, e.answer || "chưa biết")), h("p", null, "Câu đúng: ", h("span.en", null, e.ok ? e.answer : e.expected)), !e.ok && e.why && h("p.soft", null, e.why)); };
+    !e.ok && h("p", null, "Trả lời: ", h("span.en.wrongline", null, e.answer || "chưa biết")), h("p", null, "Câu đúng: ", h("span.en", null, e.ok ? e.answer : e.expected)), (!e.ok || e.by) && e.why && h("p.soft", null, e.why), e.by && h("p.soft", null, "Gemini đã xem câu này.")); };
   const ls = sb.filter(s => s.lesson === L.id).reverse();
   return [
-    ls.length > 0 && h("section", null, h("h2", null, "Bài đã nộp"), h("div.cards", null, ls.map(s => subCard(s)))),
+    ls.length > 0 && h("section", null, h("h2", null, "Bài đã nộp"), h("div.cards", null, ls.map(s => subCard(s, fix && fix(s))))),
     h("section", null, h("h2", null, `Câu trả lời lần gần nhất (đúng ${ans.length - wrong.length}/${ans.length})`), wrong.length > 0 ? h("ul.answers", null, wrong.map(one)) : h("p", null, "Lần này không sai câu nào."),
       ans.length > wrong.length && h("details.more", null, h("summary", null, `Xem ${ans.length - wrong.length} câu đúng`), h("ul.answers", null, ans.filter(e => e.ok).map(one)))),
     L.cards.length > 0 && h("section", null, h("h2", null, "Đọc lại bài giảng"), L.cards.map(c => h("details.more", null, h("summary", null, c.title), lessonHtml(c.html))), h("details.more", null, h("summary", null, "Từ vựng"), wordList(L)), h("details.more", null, h("summary", null, "Lỗi hay gặp"), lessonHtml(L.mistakes)))];
@@ -130,7 +140,7 @@ export function profile(p, saved, out) {
       h("h2", null, "Đổi mật khẩu"), h("label", { htmlFor: "p1" }, "Mật khẩu mới, ít nhất 8 ký tự"), p1, h("label", { htmlFor: "p2" }, "Nhập lại mật khẩu mới"), p2, m2, b2));
 }
 
-const STEP = { review: "Nhớ lại bài cũ", card: "Bài mới", check: "Kiểm tra nhanh", guided: "Luyện tập", free: "Tự tạo câu", task: "Tự làm", redo: "Sửa lỗi", test: "Kiểm tra" };
+const STEP = { review: "Nhớ lại bài cũ", card: "Bài mới", check: "Kiểm tra nhanh", guided: "Luyện tập", free: "Tự tạo câu", task: "Tự làm", redo: "Làm lại câu sai", test: "Kiểm tra" };
 export async function lesson(id) {
   const L = all.get(id), meta = ix.lessons.find(l => l.id === id);
   if (!L) return location.hash = "#/";
@@ -150,7 +160,7 @@ export async function lesson(id) {
       ...Q("guided", [...L.guided, ...shuffle(vocabItems(L, ["nghia"])).slice(0, 3)]),
       ...Q("free", [...L.free, ...shuffle(vocabItems(L, ["go"])).slice(0, 3)]),
     ];
-    s = { id: crypto.randomUUID(), kind: L.kind, lesson: id, steps, pos: 0, res: [] };
+    s = { id: crypto.randomUUID(), kind: L.kind, lesson: id, steps, pos: 0 };
     begin(s);
   }
   run(s, L);
@@ -169,7 +179,7 @@ export function review() {
   const s = resumeOf("on");
   show(h("h1", null, "Ôn tập"),
     h("p", null, due.length ? `Có ${due.length} mục đến lượt ôn.` : "Chưa có mục nào đến lượt. Bạn vẫn có thể ôn thêm."),
-    h("button.main", { onclick: () => { if (s) return run(s); const o = { id: crypto.randomUUID(), kind: "review", lesson: "on", steps: buildReview(st, pool, 10, 6).map(x => ({ mode: "review", x })), pos: 0, res: [] }; begin(o); run(o); } }, s ? "Ôn tiếp" : "Bắt đầu ôn"),
+    h("button.main", { onclick: () => { if (s) return run(s); const o = { id: crypto.randomUUID(), kind: "review", lesson: "on", steps: buildReview(st, pool, 10, 6).map(x => ({ mode: "review", x })), pos: 0 }; begin(o); run(o); } }, s ? "Ôn tiếp" : "Bắt đầu ôn"),
     h("h2", null, "Mức độ nhớ"), skillList(st));
 }
 export function skillList(st, admin) {
@@ -180,30 +190,26 @@ export function skillList(st, admin) {
       h("td", null, k.due == null ? "–" : k.due <= st.units ? "Lần học tới" : `Sau ${k.due - st.units + 1} lần học`))))));
 }
 
+const marking = new Map(); // câu đang chờ Gemini, theo từng lần học
 function run(s, L) {
   document.body.classList.add("focus");
   const key = sessKey(s.lesson);
-  const persist = () => local.write(key, s);
-  const leave = h("a.quiet.exit", { href: s.kind === "review" ? "#/on" : "#/", onclick: e => { if (s.kind === "review") { e.preventDefault(); persist(); review(); } } }, "Lưu và thoát");
+  const persist = () => { if (s.kind !== "redo") local.write(key, s); };
+  const leave = h("a.quiet.exit", { href: s.kind === "review" ? "#/on" : s.kind === "redo" ? "#/xem/" + s.lesson : "#/", onclick: e => { if (s.kind === "review") { e.preventDefault(); persist(); review(); } } }, "Lưu và thoát");
   const next = () => { s.pos++; persist(); step(); };
-  function redo() {
-    // Mỗi điểm sai được làm lại một lần bằng câu khác.
-    if (s.redone || s.kind === "test") return false;
-    s.redone = true;
-    const taken = new Set(s.steps.map(x => x.x?.id));
-    const add = [...new Set(s.res.filter(r => !r.ok).map(r => r.k))].slice(0, 4).flatMap(k => pick(pool(k), st.skills[k]?.seen, 1, taken));
-    s.steps.push(...add.map(x => ({ mode: "redo", x }))); persist();
-    return add.length > 0;
-  }
   function step() {
-    if (s.pos >= s.steps.length && !redo()) return end();
+    if (s.pos >= s.steps.length) return end();
     const c = s.steps[s.pos], num = s.pos + 1;
     const head = h("header.bar", null, h("div", null, h("b", null, STEP[c.mode]), h("span.soft", null, `${num} / ${s.steps.length}`)), h("progress", { max: s.steps.length, value: s.pos, "aria-label": "Tiến độ bài học" }), leave);
     if (c.mode === "card") return show(head, card(c));
+    const keep = r => { log({ type: "answer", session: s.id, lesson: s.lesson, skill: c.x.k, item: c.x.id, mode: c.mode, ok: r.ok, answer: r.answer.slice(0, 500), ...(r.by && { by: r.by }), ...(r.ok ? r.by && { why: r.why } : { expected: r.expected, tag: r.tag, why: r.why }) }); flush(me.id); };
     show(head, question(c.x, r => {
-      s.res.push({ k: c.x.k, ok: r.ok, mode: c.mode });
-      log({ type: "answer", session: s.id, lesson: s.lesson, skill: c.x.k, item: c.x.id, mode: c.mode, ok: r.ok, answer: r.answer.slice(0, 500), ...(r.ok ? {} : { expected: r.expected, tag: r.tag, why: r.why }) });
-      s.pos++; persist(); s.pos--; flush(me.id);
+      const at = s.pos;
+      s.pos++; persist(); s.pos--;
+      if (!(r instanceof Promise)) return keep(r);
+      const set = marking.get(s.id) || marking.set(s.id, new Set()).get(s.id);
+      const job = r.then(v => { keep(v); if (s.pos !== at) toast(v.ok ? "Gemini đã xem câu trước: đúng rồi." : "Gemini đã xem câu trước: chưa đúng. Xem lại ở cuối bài."); }).finally(() => set.delete(job));
+      set.add(job);
     }, next));
   }
   function card(c) {
@@ -215,17 +221,22 @@ function run(s, L) {
     return h("article.card", null, h("h1", null, k.title), lessonHtml(k.html), go);
   }
   async function end() {
-    const graded = s.res.filter(r => s.kind === "lesson" ? ["guided", "free", "check"].includes(r.mode) : r.mode !== "redo");
+    const wait = marking.get(s.id), here = location.hash;
+    if (wait?.size) { show(h("h1", null, "Xong rồi"), h("p", null, "Gemini đang xem nốt câu cuối, chỉ mất vài giây.")); await Promise.all(wait); }
+    const res = events.map(e => e.data).filter(e => e.type === "answer" && e.session === s.id);
+    const graded = res.filter(r => s.kind === "lesson" ? ["guided", "free", "check"].includes(r.mode) : s.kind === "redo" || r.mode !== "redo");
     const right = graded.filter(r => r.ok).length, score = graded.length ? right / graded.length : 1;
+    if (s.kind !== "redo") { log({ type: "finish", session: s.id, kind: s.kind, lesson: s.lesson, score }); local.drop(key); }
+    calc(); await save();
+    if (location.hash !== here) return;
     document.body.classList.remove("focus");
-    log({ type: "finish", session: s.id, kind: s.kind, lesson: s.lesson, score });
-    local.drop(key); calc(); await save();
-    const wrong = [...new Set(s.res.filter(r => !r.ok).map(r => r.k))];
-    const pass = s.kind !== "test" || score >= NEED.free;
-    show(h("section.banner.end", null, h("h1", null, s.kind === "test" ? (pass ? "Đạt bài kiểm tra" : "Chưa đạt lần này") : "Xong rồi"), h("p", null, `Đúng ${right} trên ${graded.length} câu (${pct(score)}).`),
-      !pass && h("p", null, "Cần ít nhất 80%. Ôn lại phần dưới đây rồi làm lại, đề lần sau sẽ khác."),
-      L?.task && !lastSub(L.id) ? h("a.main", { href: "#/nop/" + L.id }, L.task.kind === "speak" ? "Làm bài nói" : "Làm bài viết") : h("a.main", { href: "#/" }, "Về trang học"), L && pass && h("a.second", { href: "#/xem/" + L.id }, "Xem lại bài vừa làm")),
-      wrong.length > 0 && h("section", null, h("h2", null, "Phần cần xem lại"), h("ul.rows", null, wrong.map(k => { const i = skillInfo(k); return rowItem(i.name, "Sẽ gặp lại ở lần học tới", i.lesson && st.lessons[i.lesson.id] ? btn("#/xem/" + i.lesson.id, "Xem lại", "second") : null); }))));
+    const wrong = [...new Set(res.filter(r => !r.ok).map(r => r.skill))];
+    const low = s.kind === "test" && score < NEED.free, todo = s.kind !== "redo" && L?.task && !lastSub(L.id);
+    show(h("section.banner.end", null, h("h1", null, s.kind === "redo" ? "Làm lại xong" : "Xong rồi"), h("p", null, `Đúng ${right} trên ${graded.length} câu (${pct(score)}).`),
+      low && h("p", null, "Bạn vẫn học tiếp được. Các phần sai sẽ quay lại trong những lần ôn sau."),
+      h("div.row", null, todo && btn("#/nop/" + L.id, L.task.kind === "speak" ? "Làm bài nói" : "Làm bài viết"), btn("#/", todo ? "Để sau, về trang học" : "Về trang học", todo ? "second" : "main"), L && btn("#/xem/" + L.id, "Xem lại bài vừa làm", "second"))),
+      wrong.length > 0 && h("section", null, h("h2", null, "Phần cần xem lại"), L && s.kind !== "redo" && h("p", null, "Muốn thì bạn làm lại ngay, hoặc để lúc khác trong mục Đã làm."), h("ul.rows", null, wrong.map(k => { const i = skillInfo(k); return rowItem(i.name, "Sẽ gặp lại ở lần ôn tới", i.lesson && st.lessons[i.lesson.id] ? btn("#/xem/" + i.lesson.id, "Xem lại", "second") : null); })),
+        L && s.kind !== "redo" && btn("#/lam-lai/" + L.id, "Làm lại câu sai", "second")));
   }
   step();
 }
@@ -251,7 +262,7 @@ async function askAi(s) {
   catch (e) { failed.set(s.id, e.message); }
   asking.delete(s.id); if (here()) redraw();
 }
-const SUB = { pending: "Chờ chấm", pass: "Đạt", redo: "Cần làm lại" };
+const SUB = { pending: "Chờ chấm", pass: "Đạt", redo: "Nên sửa lại" };
 export function subCard(s, extra) {
   const box = h("article.sub", null, h("div.line", null, h("b", null, all?.get(s.lesson)?.title || ix?.lessons.find(l => l.id === s.lesson)?.title || s.lesson), h("span.st", { class: "st " + verdict(s) }, asking.has(s.id) ? "Gemini đang chấm" : SUB[verdict(s)])),
     h("p.soft", null, `${when(s.created_at)}. ${s.prompt}`), s.body && h("p.en.bodytext", null, s.body));
@@ -264,50 +275,35 @@ export function subCard(s, extra) {
   return box;
 }
 
+// Bài nộp gần nhất của một bài học, nếu có góp ý, mở thẳng chỗ sửa lại.
+const fixBtn = s => verdict(s) === "redo" && lastSub(s.lesson) === s && btn("#/nop/" + s.lesson, s.kind === "speak" ? "Ghi âm lại bài này" : "Sửa lại bài này");
 export function task(id) {
   const L = all.get(id); if (!L?.task || !(st.lessons[id] || st.tests[id])) return location.hash = "#/";
   const T = L.task, prev = lastSub(id), key = `nhap.${me.id}.${id}`;
-  let blob = null, rec = null, stopT = null;
   const checks = T.need.map(n => h("label.check", null, h("input", { type: "checkbox" }), n));
   const msg = h("p.hint", { role: "status" });
   const send = h("button.main", { type: "submit" }, "Nộp bài");
   let field;
   if (T.kind === "write") {
-    const count = h("span.soft"), ta = h("textarea.in", { rows: 8, lang: "en", spellcheck: false, autocapitalize: "sentences", "aria-label": "Bài viết", value: local.read(key, "") });
+    const count = h("span.soft"), ta = h("textarea.in", { rows: 8, lang: "en", spellcheck: false, autocapitalize: "sentences", "aria-label": "Bài viết", value: local.read(key, "") || (prev && verdict(prev) === "redo" ? prev.body : "") });
     const upd = () => { const n = ta.value.trim().split(/\s+/).filter(Boolean).length; count.textContent = `${n} từ${T.min ? `, nên có ít nhất ${T.min} từ` : ""}`; local.write(key, ta.value); };
     ta.addEventListener("input", upd); upd();
     field = { el: h("div", null, ta, count), get: () => ta.value.trim() ? { body: ta.value.trim() } : null, empty: "Bạn chưa viết gì." };
   } else {
-    const box = h("div.rec"), btn = h("button.play", { type: "button" }, "Bắt đầu ghi âm"), info = h("p.soft", null, "Tối đa 60 giây. Bạn nghe lại được trước khi nộp.");
-    box.append(btn, info);
-    btn.onclick = async () => {
-      if (rec) return rec.stop();
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        const type = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg"].find(t => MediaRecorder.isTypeSupported(t));
-        rec = new MediaRecorder(stream, { ...(type && { mimeType: type }), audioBitsPerSecond: 48000 });
-        const parts = [], t0 = Date.now();
-        rec.ondataavailable = e => parts.push(e.data);
-        rec.onstop = () => { clearInterval(stopT); stream.getTracks().forEach(t => t.stop()); blob = new Blob(parts, { type: rec.mimeType }); rec = null; btn.textContent = "Ghi âm lại"; box.querySelector("audio")?.remove(); box.append(h("audio", { controls: true, src: URL.createObjectURL(blob) })); info.textContent = "Nghe lại. Nếu chưa ưng, bấm Ghi âm lại."; };
-        rec.start(); btn.textContent = "Dừng";
-        const tick = () => { const n = Math.round((Date.now() - t0) / 1000); info.textContent = `Đang ghi: ${n} giây`; if (n >= 60 || !box.isConnected) rec?.stop(); };
-        stopT = setInterval(tick, 500); tick();
-      } catch { info.textContent = "Chưa dùng được micro. Mở cài đặt trình duyệt, cho phép trang này dùng micro rồi bấm lại."; rec = null; }
-    };
-    field = { el: box, get: () => blob ? {} : null, empty: "Bạn chưa ghi âm." };
+    field = recorder();
   }
   show(h("a.quiet.exit", { href: "#/" }, "Để sau"), h("h1", null, T.kind === "speak" ? "Bài nói" : "Bài viết"), h("p.lead", null, T.q),
     prev && verdict(prev) === "redo" && subCard(prev), prev && verdict(prev) === "pending" && h("p.hint", null, "Bài trước đang chờ chấm. Nộp thêm sẽ tạo một bài mới."),
     h("form.q", { onsubmit: async e => {
-      e.preventDefault(); if (rec) { msg.textContent = "Bấm Dừng trước khi nộp."; return; }
-      const v = field.get(); if (!v) return msg.textContent = field.empty;
-      if (checks.some(c => !c.firstChild.checked)) return msg.textContent = "Tự soát từng ý bên trên rồi đánh dấu trước khi nộp.";
-      send.disabled = true; send.textContent = "Đang nộp";
+      e.preventDefault(); if (send.disabled) return;
+      const v = field.get(), blob = field.blob?.(); if (!v) return msg.textContent = field.empty;
+      if (T.kind === "write" && checks.some(c => !c.firstChild.checked)) return msg.textContent = "Tự soát từng ý bên trên rồi đánh dấu trước khi nộp.";
+      send.disabled = true; send.textContent = "Đang nộp"; field.busy?.(true);
       try {
         const skills = L.kind === "test" ? L.tests : [L.skill];
         const sub = await store.addSub({ id: crypto.randomUUID(), learner_id: me.id, lesson: id, kind: T.kind, prompt: T.q, criteria: T.need, skills, body: "", ...v }, blob);
         subs.push(sub); local.drop(key); calc(); toast("Đã nộp bài."); askAi(sub); location.hash = "#/da-lam/nop";
-      } catch (err) { console.warn(err); send.disabled = false; send.textContent = "Nộp bài"; msg.textContent = "Chưa nộp được. Kiểm tra mạng rồi bấm Nộp bài lần nữa."; }
-    } }, field.el, h("fieldset", null, h("legend", null, "Tự soát trước khi nộp"), checks), !isDemo && h("p.soft", null, "Bài nộp được gửi cho Google Gemini để chấm. Đừng ghi địa chỉ, số điện thoại hay thông tin riêng tư."), msg, send));
+      } catch (err) { console.warn(err); send.disabled = false; send.textContent = "Nộp bài"; field.busy?.(false); msg.textContent = "Chưa nộp được. Kiểm tra mạng rồi bấm Nộp bài lần nữa."; }
+    } }, T.kind === "speak" && h("div", null, h("b", null, "Nhớ có đủ các ý này"), h("ul", null, T.need.map(n => h("li", null, n)))), field.el, T.kind === "write" && h("fieldset", null, h("legend", null, "Tự soát trước khi nộp"), checks), !isDemo && h("p.soft", null, "Bài nộp được gửi cho Google Gemini để chấm. Đừng ghi địa chỉ, số điện thoại hay thông tin riêng tư."), msg, field.actions ? field.actions(send) : send));
 }
 export async function initShared() { ix = await loadIndex(); all = await loadAll(); return { ix, all }; }

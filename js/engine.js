@@ -60,7 +60,8 @@ export function replay(events, subs = []) {
       if (e.kind === "test") {
         const t = st.tests[e.lesson] ||= { tries: 0, best: 0 };
         t.tries++; t.best = Math.max(t.best, e.score); t.last = e.score;
-        if (e.score >= NEED.free) st.lessons[e.lesson] = { at, score: e.score };
+        // Điểm nào cũng được học tiếp. Phần sai vẫn quay lại trong lịch ôn và chưa tính là thành thạo.
+        st.lessons[e.lesson] = { at, score: e.score };
       }
     }
   }

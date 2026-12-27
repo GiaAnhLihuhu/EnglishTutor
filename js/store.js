@@ -22,6 +22,7 @@ function demo() {
       return row;
     },
     async aiMark() { throw Error("Chế độ dùng thử không có Gemini."); },
+    async checkTyped() { throw Error("Chế độ dùng thử không có Gemini."); },
     async mark(id, patch) { write("demo.subs", read("demo.subs", []).map(s => s.id === id ? { ...s, ...patch } : s)); },
     async audioUrl(p) { return p; },
     async people() { return P.filter(p => p.role !== "admin").map(p => ({ ...p, ...read("demo.me." + p.id, {}) })); },
@@ -73,6 +74,11 @@ function remote() {
       if (!error) return data.submission;
       let code = ""; try { code = (await error.context.json()).error; } catch {}
       throw Error({ "het-luot": "Gemini đã hết lượt chấm cho bài này hoặc cho hôm nay.", "dang-cham": "Gemini đang chấm bài này. Đợi một chút rồi mở lại." }[code] || "Gemini chưa chấm được bài này.");
+    },
+    async checkTyped(check) {
+      const { data, error } = await sb.functions.invoke("cham-bai", { body: { check } });
+      if (error || typeof data?.check?.ok !== "boolean") throw Error("Gemini chưa xét được câu này.");
+      return data.check;
     },
     async mark(id, patch) { ok(await sb.from("submissions").update(patch).eq("id", id)); },
     async audioUrl(p) { return ok(await sb.storage.from("ghi-am").createSignedUrl(p, 3600)).signedUrl; },

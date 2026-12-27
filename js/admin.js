@@ -1,6 +1,6 @@
 import { h, show, pct, when, toast } from "./ui.js";
 import { store, isDemo } from "./store.js";
-import { replay, STATUS, localDay } from "./engine.js";
+import { replay, STATUS, NEED, localDay } from "./engine.js";
 import { skillInfo } from "./content.js";
 import { initShared, skillList, errorList, subCard, hello, face, lookBody } from "./learner.js";
 let me, all, evs = new Map();
@@ -43,7 +43,7 @@ export async function person(id) {
     h("section", null, h("h2", null, "Số câu trả lời trong 14 ngày"), h("div.days", { role: "img", "aria-label": days.map(([d, n]) => `${d.getDate()}/${d.getMonth() + 1}: ${n}`).join(", ") }, days.map(([d, n]) => h("div", { title: `${d.getDate()}/${d.getMonth() + 1}: ${n} câu` }, h("span", null, n || ""), h("i", { style: `height:${n / dm * 72}px` }), h("small", null, d.getDate()))))),
     h("section", null, h("h2", null, "Lỗi hay gặp nhất"), top.length ? h("ul.bars", null, top.map(([t, n]) => h("li", null, h("span", null, t), h("i", { style: `width:${n / max * 100}%` }), h("b", null, n)))) : h("p.soft", null, "Chưa có lỗi nào.")),
     h("section", null, h("h2", null, "Mức độ từng phần"), skillList(st, true)),
-    h("section", null, h("h2", null, "Bài đã làm"), h("ul.rows", null, ix.lessons.filter(l => st.lessons[l.id] || st.tests[l.id]).map(l => h("li", null, h("div", null, h("b", null, l.title), h("span", null, `Đúng ${pct(st.tests[l.id] ? st.tests[l.id].last : st.lessons[l.id].score)}`)), h("a.second", { href: `#/nguoi/${id}/${l.id}` }, "Xem bài làm"))))),
+    h("section", null, h("h2", null, "Bài đã làm"), h("ul.rows", null, ix.lessons.filter(l => st.lessons[l.id] || st.tests[l.id]).map(l => h("li", null, h("div", null, h("b", null, l.title), h("span", null, `Đúng ${pct(st.tests[l.id] ? st.tests[l.id].last : st.lessons[l.id].score)}${st.tests[l.id]?.last < NEED.free ? ", dưới mức 80%" : ""}`)), h("a.second", { href: `#/nguoi/${id}/${l.id}` }, "Xem bài làm"))))),
     h("section", null, h("h2", null, "Bài đã nộp"), subs.filter(s => s.learner_id === id).reverse().map(s => s.status === "pending" ? marker(s) : subCard(s)), !subs.some(s => s.learner_id === id) && h("p.soft", null, "Chưa nộp bài nào.")),
     h("section", null, h("h2", null, "Sổ lỗi"), errorList(st.errors, 30)),
     h("section", null, h("h2", null, "Ghi chú"), ta, h("button.main", { onclick: async () => { try { await store.saveNote(id, ta.value); toast("Đã lưu ghi chú."); } catch { toast("Chưa lưu được. Thử lại."); } } }, "Lưu ghi chú")));
@@ -63,7 +63,7 @@ function marker(s) {
   const done = status => async () => {
     const errors = [...rows.children].map(r => { const [a, b, t, w] = r.querySelectorAll("input,select"); return { answer: a.value.trim(), expected: b.value.trim(), tag: t.value, why: w.value.trim() }; }).filter(e => e.expected);
     if (status === "redo" && !note.value.trim() && !errors.length) return toast("Ghi nhận xét hoặc thêm một lỗi để người học biết cần sửa gì.");
-    try { await store.mark(s.id, { status, note: note.value.trim(), errors, reviewed_at: new Date().toISOString() }); await refresh(); toast(status === "pass" ? "Đã chấm: Đạt." : "Đã chấm: Cần làm lại."); dispatchEvent(new Event("hashchange")); } catch { toast("Chưa lưu được. Thử lại."); }
+    try { await store.mark(s.id, { status, note: note.value.trim(), errors, reviewed_at: new Date().toISOString() }); await refresh(); toast(status === "pass" ? "Đã chấm: Đạt." : "Đã chấm: Nên sửa lại."); dispatchEvent(new Event("hashchange")); } catch { toast("Chưa lưu được. Thử lại."); }
   };
-  return subCard(s, h("div.marker", null, rows, h("button.quiet", { type: "button", onclick: add }, "Thêm lỗi"), note, h("div.row", null, h("button.main", { onclick: done("pass") }, "Đạt"), h("button.second", { onclick: done("redo") }, "Cần làm lại"))));
+  return subCard(s, h("div.marker", null, rows, h("button.quiet", { type: "button", onclick: add }, "Thêm lỗi"), note, h("div.row", null, h("button.main", { onclick: done("pass") }, "Đạt"), h("button.second", { onclick: done("redo") }, "Nên sửa lại"))));
 }

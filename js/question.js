@@ -1,6 +1,20 @@
 import { h, say, speaker } from "./ui.js";
 import { shuffle, same, diagnose, norm } from "./engine.js";
 import { skillInfo } from "./content.js";
+import { store } from "./store.js";
+// Câu tự viết có nhiều cách nói đúng, nên câu không khớp mẫu được Gemini xét lại.
+// Câu nghe chép và câu điền một từ chỉ có một đáp án, không cần hỏi.
+export const openEnded = x => !x.say && (x.t === "order" || (x.t === "gap" && x.a[0].split(" ").length > 2));
+const WAIT = 10000;
+async function second(x, r) {
+  let timer;
+  try {
+    const late = new Promise((_, no) => { timer = setTimeout(() => no(Error("Quá lâu")), WAIT); });
+    const c = await Promise.race([store.checkTyped({ q: x.q, en: x.en, samples: x.a, answer: r.answer }), late]);
+    if (c.ok) return { ok: true, answer: r.answer, expected: r.expected, why: c.why, by: "Gemini", own: true };
+    return { ...r, why: c.why, tag: c.tag === "Khác" ? r.tag : c.tag, by: "Gemini", own: true };
+  } catch { return { ...r, unsure: true }; } finally { clearTimeout(timer); }
+}
 // Mỗi dạng bài trả về { body, read() }. read() cho kết quả hoặc null nếu chưa làm.
 const kinds = {
   choice(x) {
@@ -78,26 +92,46 @@ export function question(x, onAnswer, onNext) {
     e.preventDefault(); if (done) return;
     const r = q.read();
     if (!r) { warn.textContent = "Trả lời xong rồi hãy kiểm tra. Nếu không biết, bấm Chưa biết."; return; }
+    if (!r.ok && openEnded(x)) return wait(second(x, r));
     finish(r);
   } },
     h("h2", null, x.q),
     x.say && h("div.listen", null, h("button.play", { type: "button", onclick: () => say(x.say) }, speakerIcon(), "Nghe"), h("button.quiet", { type: "button", onclick: () => say(x.say, true) }, "Nghe chậm")),
     x.en && h("div.cue", null, h("p.en", { lang: "en" }, x.en), x.hear && speaker(x.hear)),
     q.body, warn, h("div.row", null, go, h("button.quiet", { type: "button", onclick: () => !done && finish({ ok: false, answer: "", expected: expected(x), tag: skillInfo(x.k).tag, skip: true }) }, "Chưa biết")), out);
-  function finish(r) {
-    done = true; q.lock(); warn.remove(); form.querySelector(".row").remove();
+  const lock = () => { done = true; q.lock(); warn.remove(); form.querySelector(".row").remove(); };
+  const nextBtn = () => h("button.main", { type: "button", onclick: onNext }, "Tiếp tục");
+  // Thêm nhóm lỗi và lời giải thích, trả về phần cần lưu vào nhật ký.
+  function complete(r) {
     if (!r.ok) r.tag ||= x.say ? "Nghe" : skillInfo(x.k).tag;
-    const why = [r.why, x.why].filter(Boolean).filter((w, i, a) => a.indexOf(w) === i).join(" ");
-    onAnswer({ ...r, why });
-    const next = h("button.main", { type: "button", onclick: onNext }, "Tiếp tục");
-    out.append(h("div.fb", { class: "fb " + (r.ok ? "ok" : "no") },
+    r.why = r.own ? r.why : [r.why, x.why].filter(Boolean).filter((w, i, a) => a.indexOf(w) === i).join(" ");
+    const { own, unsure, ...rest } = r;
+    return rest;
+  }
+  function finish(r) { lock(); onAnswer(complete(r)); result(r); }
+  // Gemini đang xem thì người học vẫn đi tiếp được. Kết quả tới sau vẫn được lưu.
+  function wait(job) {
+    lock();
+    onAnswer(job.then(r => { const saved = complete(r); if (form.isConnected) result(r); return saved; }));
+    panel("wait", h("h3", null, "Gemini đang xem câu của bạn"), h("p", null, "Bạn cứ làm tiếp. Kết quả sẽ nằm trong phần xem lại bài."));
+  }
+  function result(r) {
+    const { why, own, unsure } = r;
+    panel(r.ok ? "ok" : "no",
       h("h3", null, r.ok ? "Đúng" : r.skip ? "Cùng xem đáp án" : "Chưa đúng"),
       !r.ok && h("dl", null,
         !r.skip && [h("dt", null, "Bạn trả lời"), h("dd.en", null, r.answer)],
         h("dt", null, "Câu đúng"), h("dd.en", null, r.expected),
         h("dt", null, "Nhóm lỗi"), h("dd", null, r.tag)),
       x.say && !r.ok && h("p", null, "Bạn vừa nghe: ", h("span.en", null, x.say)),
-      r.tip && h("p", null, r.tip), h("p", null, why), next));
+      r.ok && own && h("p", null, "Cách viết này cũng được. Câu mẫu: ", h("span.en", null, r.expected)),
+      r.tip && h("p", null, r.tip), h("p", null, why),
+      own && h("p.soft", null, "Gemini đã xem câu này."),
+      unsure && h("p.soft", null, "Gemini chưa xem được câu này, nên mình chỉ so với câu mẫu. Nếu bạn viết theo cách khác, câu của bạn vẫn có thể đúng."));
+  }
+  function panel(kind, ...body) {
+    const next = nextBtn();
+    out.replaceChildren(h("div.fb", { class: "fb " + kind }, ...body, next));
     next.focus({ preventScroll: true }); next.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }
   if (x.say) setTimeout(() => form.isConnected && say(x.say), 350);
