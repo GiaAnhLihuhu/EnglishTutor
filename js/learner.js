@@ -131,13 +131,17 @@ export function profile(p, saved, out) {
   let av = p.avatar || "";
   const name = h("input.in", { id: "pn", maxLength: 40, required: true, value: p.name || "" }), goal = h("textarea.in", { id: "pg", rows: 2, maxLength: 200, value: p.goal || "", placeholder: "Ví dụ: nói chuyện được với người nước ngoài" });
   const pics = ["", ...FACES].map(f => h("button.pic", { type: "button", "aria-pressed": f === av, "aria-label": f ? "Biểu tượng " + f : "Dùng chữ cái đầu của tên", onclick: () => { av = f; pics.forEach((b, i) => b.setAttribute("aria-pressed", ["", ...FACES][i] === f)); } }, f || (p.name || "A")[0].toUpperCase()));
-  const m1 = h("p.hint", { role: "status" }), m2 = h("p.hint", { role: "status" }), b1 = h("button.main", null, "Lưu hồ sơ"), b2 = h("button.second", null, "Đổi mật khẩu");
+  const m1 = h("p.hint", { role: "status" }), m2 = h("p.hint", { role: "status" }), b1 = h("button.main", null, "Lưu hồ sơ"), b2 = h("button.main", null, "Lưu mật khẩu mới");
   const p1 = h("input.in", { id: "p1", type: "password", autocomplete: "new-password", minLength: 8, required: true }), p2 = h("input.in", { id: "p2", type: "password", autocomplete: "new-password", required: true });
+  // Phần đổi mật khẩu đóng sẵn, bấm mới mở.
+  const openPw = h("button.second", { type: "button", onclick: () => toggle(true) }, "Đổi mật khẩu"), pwBox = pwForm();
+  const toggle = on => { pwBox.hidden = !on; openPw.hidden = on; m2.textContent = ""; if (on) p1.focus(); else { p1.value = p2.value = ""; openPw.focus(); } };
   show(h("div.line", null, h("h1", null, "Hồ sơ của bạn"), h("button.quiet", { type: "button", onclick: out }, "Đăng xuất")),
     h("form.box", { onsubmit: async e => { e.preventDefault(); const v = { name: name.value.trim(), avatar: av, goal: goal.value.trim() }; if (!v.name) return m1.textContent = "Nhập tên của bạn."; b1.disabled = true; m1.textContent = ""; try { await store.saveMe(v); Object.assign(p, v); toast("Đã lưu hồ sơ."); saved(); } catch (x) { m1.textContent = x.message; } b1.disabled = false; } },
       h("label", { htmlFor: "pn" }, "Tên hiển thị"), name, h("fieldset", null, h("legend", null, "Biểu tượng"), h("div.pics", null, pics)), p.role === "learner" && [h("label", { htmlFor: "pg" }, "Mục tiêu học tiếng Anh"), goal], p.email && h("p.soft", null, `Email đăng nhập: ${p.email}`), m1, b1),
-    !isDemo && h("form.box", { onsubmit: async e => { e.preventDefault(); if (p1.value !== p2.value) return m2.textContent = "Hai mật khẩu chưa giống nhau."; b2.disabled = true; m2.textContent = ""; try { await store.newPassword(p1.value); p1.value = p2.value = ""; toast("Đã đổi mật khẩu."); } catch (x) { m2.textContent = x.message; } b2.disabled = false; } },
-      h("h2", null, "Đổi mật khẩu"), h("label", { htmlFor: "p1" }, "Mật khẩu mới, ít nhất 8 ký tự"), p1, h("label", { htmlFor: "p2" }, "Nhập lại mật khẩu mới"), p2, m2, b2));
+    !isDemo && [openPw, pwBox]);
+  function pwForm() { return h("form.box", { hidden: true, onsubmit: async e => { e.preventDefault(); if (p1.value !== p2.value) return m2.textContent = "Hai mật khẩu chưa giống nhau."; b2.disabled = true; m2.textContent = ""; try { await store.newPassword(p1.value); p1.value = p2.value = ""; toast("Đã đổi mật khẩu."); toggle(false); } catch (x) { m2.textContent = x.message; } b2.disabled = false; } },
+      h("h2", null, "Đổi mật khẩu"), h("label", { htmlFor: "p1" }, "Mật khẩu mới, ít nhất 8 ký tự"), p1, h("label", { htmlFor: "p2" }, "Nhập lại mật khẩu mới"), p2, m2, h("div.row", null, b2, h("button.quiet", { type: "button", onclick: () => toggle(false) }, "Hủy"))); }
 }
 
 const STEP = { review: "Nhớ lại bài cũ", card: "Bài mới", check: "Kiểm tra nhanh", guided: "Luyện tập", free: "Tự tạo câu", task: "Tự làm", redo: "Làm lại câu sai", test: "Kiểm tra" };

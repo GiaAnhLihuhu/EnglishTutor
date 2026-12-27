@@ -50,7 +50,7 @@ function remote() {
     },
     async saveMe(p) {
       const { error } = await sb.rpc("update_my_profile", { new_name: p.name, new_avatar: p.avatar, new_goal: p.goal });
-      if (error) throw Error(error.code === "PGRST202" ? "Phần hồ sơ chưa được bật. Nhờ admin chạy tệp cap-nhat-1.sql trong Supabase." : "Chưa lưu được. Kiểm tra mạng rồi thử lại.");
+      if (error) throw Error(error.code === "PGRST202" ? "Phần hồ sơ chưa được bật. Nhờ admin chạy tệp cap-nhat-supabase.sql trong Supabase." : "Chưa lưu được. Kiểm tra mạng rồi thử lại.");
     },
     async newPassword(password) {
       const { error } = await sb.auth.updateUser({ password });
