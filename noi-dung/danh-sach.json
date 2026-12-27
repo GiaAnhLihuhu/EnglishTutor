@@ -1,0 +1,306 @@
+{
+ "stages": [
+  {
+   "id": 0,
+   "title": "Củng cố nền tảng"
+  },
+  {
+   "id": 1,
+   "title": "Câu đơn và hiện tại đơn"
+  },
+  {
+   "id": 2,
+   "title": "Mô tả cuộc sống hiện tại"
+  },
+  {
+   "id": 3,
+   "title": "Quá khứ và tương lai"
+  },
+  {
+   "id": 4,
+   "title": "Mở rộng khả năng diễn đạt"
+  },
+  {
+   "id": 5,
+   "title": "Đọc hiểu và viết độc lập"
+  },
+  {
+   "id": 6,
+   "title": "Listening và speaking"
+  },
+  {
+   "id": 7,
+   "title": "Tổng kết và chuyển tiếp A2"
+  }
+ ],
+ "modules": [
+  {
+   "id": "0.1",
+   "title": "Chữ cái, âm và phát âm"
+  },
+  {
+   "id": "0.2",
+   "title": "Các phần của câu"
+  },
+  {
+   "id": "0.3",
+   "title": "Đại từ và tính từ sở hữu"
+  },
+  {
+   "id": "0.4",
+   "title": "Động từ to be"
+  },
+  {
+   "id": "0.5",
+   "title": "Danh từ, mạo từ và số nhiều"
+  },
+  {
+   "id": "1.1",
+   "title": "Hiện tại đơn: khẳng định"
+  },
+  {
+   "id": "1.2",
+   "title": "Hiện tại đơn: phủ định và câu hỏi"
+  },
+  {
+   "id": "1.3",
+   "title": "Trạng từ tần suất"
+  },
+  {
+   "id": "1.4",
+   "title": "Câu hỏi Wh-"
+  },
+  {
+   "id": "1.5",
+   "title": "Dạng từ và từ loại"
+  },
+  {
+   "id": "1.6",
+   "title": "Giới từ cơ bản"
+  },
+  {
+   "id": "1.7",
+   "title": "Từ vựng: đời sống hằng ngày"
+  },
+  {
+   "id": "2.1",
+   "title": "Hiện tại tiếp diễn"
+  },
+  {
+   "id": "2.2",
+   "title": "Phân biệt hai thì hiện tại"
+  },
+  {
+   "id": "2.3",
+   "title": "Danh từ đếm được và không đếm được"
+  },
+  {
+   "id": "2.4",
+   "title": "Have, has và sở hữu"
+  },
+  {
+   "id": "2.5",
+   "title": "There is và there are"
+  },
+  {
+   "id": "2.6",
+   "title": "Tính từ mô tả"
+  },
+  {
+   "id": "2.7",
+   "title": "Từ vựng: nhà, thành phố, mua sắm"
+  },
+  {
+   "id": "3.1",
+   "title": "Quá khứ đơn: động từ có quy tắc"
+  },
+  {
+   "id": "3.2",
+   "title": "Quá khứ đơn: động từ bất quy tắc"
+  },
+  {
+   "id": "3.3",
+   "title": "Quá khứ đơn: phủ định và câu hỏi"
+  },
+  {
+   "id": "3.4",
+   "title": "Was và were"
+  },
+  {
+   "id": "3.5",
+   "title": "Tương lai với will"
+  },
+  {
+   "id": "3.6",
+   "title": "Be going to"
+  },
+  {
+   "id": "3.7",
+   "title": "Mốc thời gian và trình tự"
+  },
+  {
+   "id": "3.8",
+   "title": "Từ vựng: du lịch và trải nghiệm"
+  },
+  {
+   "id": "4.1",
+   "title": "So sánh hơn"
+  },
+  {
+   "id": "4.2",
+   "title": "So sánh nhất"
+  },
+  {
+   "id": "4.3",
+   "title": "Can và could"
+  },
+  {
+   "id": "4.4",
+   "title": "Should và shouldn't"
+  },
+  {
+   "id": "4.5",
+   "title": "Must và have to"
+  },
+  {
+   "id": "4.6",
+   "title": "Động từ đi với to hoặc -ing"
+  },
+  {
+   "id": "4.7",
+   "title": "Từ nối và câu ghép"
+  },
+  {
+   "id": "4.8",
+   "title": "Từ vựng: sở thích và lối sống"
+  },
+  {
+   "id": "5.1",
+   "title": "Đọc lấy ý chính"
+  },
+  {
+   "id": "5.2",
+   "title": "Đọc tìm chi tiết"
+  },
+  {
+   "id": "5.3",
+   "title": "Từ thay thế và đoán nghĩa"
+  },
+  {
+   "id": "5.4",
+   "title": "Nguyên nhân, kết quả, trình tự"
+  },
+  {
+   "id": "5.5",
+   "title": "Dựng câu và mở rộng câu"
+  },
+  {
+   "id": "5.6",
+   "title": "Viết đoạn văn"
+  },
+  {
+   "id": "5.7",
+   "title": "Tin nhắn và email"
+  },
+  {
+   "id": "6.1",
+   "title": "Nền tảng nghe"
+  },
+  {
+   "id": "6.2",
+   "title": "Nghe hội thoại ngắn"
+  },
+  {
+   "id": "6.3",
+   "title": "Phát âm và nối âm"
+  },
+  {
+   "id": "6.4",
+   "title": "Nói: trả lời ngắn"
+  },
+  {
+   "id": "6.5",
+   "title": "Nói: trả lời dài hơn"
+  },
+  {
+   "id": "6.6",
+   "title": "Đóng vai tình huống"
+  },
+  {
+   "id": "7.1",
+   "title": "Đánh giá tổng kết"
+  }
+ ],
+ "lessons": [
+  {
+   "id": "0.1.1",
+   "file": "0.1.1 Letters and spelling.md",
+   "kind": "lesson",
+   "module": "0.1",
+   "title": "Chữ cái và đánh vần tên",
+   "skill": "bang-chu-cai"
+  },
+  {
+   "id": "0.1.2",
+   "file": "0.1.2 Final sounds.md",
+   "kind": "lesson",
+   "module": "0.1",
+   "title": "Âm cuối của từ",
+   "skill": "am-cuoi"
+  },
+  {
+   "id": "0.1.3",
+   "file": "0.1.3 Vowels, IPA and stress.md",
+   "kind": "lesson",
+   "module": "0.1",
+   "title": "Nguyên âm, phiên âm và trọng âm",
+   "skill": "nguyen-am"
+  },
+  {
+   "id": "0.1.4",
+   "file": "0.1.4 Numbers, time and dates.md",
+   "kind": "lesson",
+   "module": "0.1",
+   "title": "Số, giờ và ngày tháng",
+   "skill": "so-gio-ngay"
+  },
+  {
+   "id": "0.1.T",
+   "file": "0.1 Test.md",
+   "kind": "test",
+   "module": "0.1",
+   "title": "Kiểm tra Module 0.1"
+  },
+  {
+   "id": "0.2.1",
+   "file": "0.2.1 Subject and verb.md",
+   "kind": "lesson",
+   "module": "0.2",
+   "title": "Chủ ngữ và động từ",
+   "skill": "chu-ngu-dong-tu"
+  },
+  {
+   "id": "0.2.2",
+   "file": "0.2.2 Parts of speech.md",
+   "kind": "lesson",
+   "module": "0.2",
+   "title": "Bốn loại từ cơ bản",
+   "skill": "tu-loai"
+  },
+  {
+   "id": "0.2.3",
+   "file": "0.2.3 Word order.md",
+   "kind": "lesson",
+   "module": "0.2",
+   "title": "Trật tự từ trong câu",
+   "skill": "trat-tu-tu"
+  },
+  {
+   "id": "0.2.T",
+   "file": "0.2 Test.md",
+   "kind": "test",
+   "module": "0.2",
+   "title": "Kiểm tra Module 0.2"
+  }
+ ]
+}
