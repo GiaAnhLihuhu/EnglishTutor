@@ -11,6 +11,7 @@ function demo() {
     async saveMe(p) { write("demo.me." + read("demo.who"), p); },
     async newPassword() { throw Error("Chế độ dùng thử không có mật khẩu."); },
     async signInDemo(role) { write("demo.who", role === "admin" ? "demo-ad" : "demo-hv"); },
+    async signUp() { throw Error("Chế độ dùng thử không tạo tài khoản."); },
     async signOut() { local.drop("demo.who"); },
     async events(uid) { return read("demo.events", []).filter(e => e.learner_id === uid); },
     async addEvents(rows) { if (!write("demo.events", [...read("demo.events", []), ...rows])) throw Error("Bộ nhớ máy đã đầy."); },
@@ -60,6 +61,15 @@ function remote() {
     async signIn(email, password) {
       const { error } = await sb.auth.signInWithPassword({ email, password });
       if (error) throw Error(error.code === "invalid_credentials" ? "Email hoặc mật khẩu chưa đúng." : "Chưa đăng nhập được. Kiểm tra mạng rồi thử lại.");
+    },
+    // Trả về true nếu vào được ngay, false nếu còn phải xác nhận email.
+    async signUp(name, email, password) {
+      const { data, error } = await sb.auth.signUp({ email, password, options: { data: { name }, emailRedirectTo: location.origin + location.pathname } });
+      const used = "Email này đã có tài khoản. Bấm thẻ Đăng nhập.";
+      if (error) throw Error({ signup_disabled: "Admin chưa mở phần tạo tài khoản.", email_provider_disabled: "Admin chưa mở phần tạo tài khoản.", user_already_exists: used, email_exists: used, weak_password: "Mật khẩu này quá dễ đoán. Thử mật khẩu dài hơn.", email_address_invalid: "Email này chưa đúng.", validation_failed: "Email này chưa đúng.",
+        email_address_not_authorized: "Chưa gửi được email xác nhận. Nhờ admin tạo tài khoản giúp bạn.", over_email_send_rate_limit: "Hệ thống đang gửi quá nhiều email. Thử lại sau một giờ." }[error.code] || "Chưa tạo được tài khoản. Kiểm tra mạng rồi thử lại.");
+      if (data.user && !data.user.identities?.length) throw Error(used);
+      return !!data.session;
     },
     async saveMe(p) {
       const { error } = await sb.rpc("update_my_profile", { new_name: p.name, new_avatar: p.avatar, new_goal: p.goal });

@@ -7,6 +7,8 @@ import { recorder } from "./recorder.js";
 import * as cards from "./cards.js";
 import { reportAs } from "./report.js";
 import { DAILY } from "./deck.js";
+import { icon, dot } from "./icons.js";
+import { streak, week, badges } from "./badges.js";
 
 let me, ix, all, pool, events = [], subs = [], st;
 export async function start(profile) {
@@ -34,11 +36,13 @@ const lastSub = id => subs.filter(s => s.lesson === id).at(-1);
 const unlocked = l => { const i = ix.lessons.indexOf(l); return i === 0 || !!st.lessons[l.id] || !!st.lessons[ix.lessons[i - 1].id]; };
 const owed = () => ix.lessons.filter(l => st.lessons[l.id] || st.tests[l.id]).filter(l => { const s = lastSub(l.id); return !s || verdict(s) === "redo"; }).sort((a, b) => !!lastSub(b.id) - !!lastSub(a.id));
 
-const FACES = ["🦊", "🐱", "🐼", "🐰", "🐧", "🦉", "🌻", "🌙", "⭐", "🎬", "🎧", "☕"];
-export const face = p => h("span.face", { "aria-hidden": "true" }, p.avatar || (p.name || p.email || "?").trim()[0].toUpperCase());
-export const hello = (p, text) => h("div.hello", null, face(p), h("div", null, h("h1", null, `Xin chào, ${p.name || "bạn"}`), h("p", null, text)));
+// Hình đại diện là chữ cái đầu của tên trên một màu nền tự chọn.
+const COLORS = { c1: "Vàng", c2: "Tím nhạt", c3: "Hồng", c4: "Xanh lá", c5: "Xanh dương", c6: "Cam" };
+const letter = p => (p.name || p.email || "?").trim()[0].toUpperCase();
+export const face = p => h("span.face", { class: "face " + (COLORS[p.avatar] ? p.avatar : "c1"), "aria-hidden": "true" }, letter(p));
+const fire = n => h("span.fire", null, icon("lua"), n);
 const btn = (href, text, cls = "main") => h("a." + cls, { href }, text);
-const rowItem = (title, meta, action, state = "") => h("li", { class: state }, h("div", null, h("b", null, title), meta && h("span", null, meta)), action);
+const rowItem = (title, meta, action, state = "", pic) => h("li", { class: state }, pic && dot(pic), h("div", null, h("b", null, title), meta && h("span", null, meta)), action);
 const shown = o => { const l = ix.lessons.find(x => x.id === o.lesson); return l ? l.title : "Ôn tập"; };
 // Bài dở có thể nằm trên máy này hoặc trong nhật ký từ máy khác. Lấy bản đi xa hơn.
 function resumeOf(id) {
@@ -52,33 +56,36 @@ function resumeOf(id) {
 const posOf = o => o.steps.reduce((p, [m, v], i) => m !== "card" && v in o.answered ? i + 1 : p, 0);
 const goResume = id => id === "on" ? "#/on" : "#/hoc/" + id;
 
+const earned = () => badges({ st, subs, rows: cards.list(), lessons: ix.lessons });
 export function home() {
-  const n = nextLesson(), due = dueSkills(st).length, todo = owed();
+  const n = nextLesson(), due = dueSkills(st).length, todo = owed(), run = streak(st.days);
   const open = st.open.map(o => resumeOf(o.lesson)).filter(Boolean);
   const cur = n && open.find(o => o.lesson === n.id);
   const others = open.filter(o => o !== cur);
   const doneN = Object.keys(st.lessons).length;
+  const tasks = [...cards.today(rowItem),
+    ...others.map(o => rowItem(shown(o), `Đã làm ${o.pos}/${o.steps.length} bước`, btn(goResume(o.lesson), "Làm tiếp", "second"), "", "hoc")),
+    ...todo.slice(0, 3).map(l => { const r = lastSub(l.id), T = all.get(l.id).task, say = T.kind === "speak"; return rowItem(l.title, r ? "Có góp ý, muốn thì sửa lại" : say ? "Chưa nộp bài nói" : "Chưa nộp bài viết", btn("#/nop/" + l.id, r ? "Sửa lại" : say ? "Ghi âm" : "Viết", "second"), "", say ? "mic" : "but"); })];
   show(
-    h("section.banner", null, hello(me, doneN ? `Bạn đã xong ${doneN} trên ${ix.lessons.length} bài hiện có.` : "Cùng bắt đầu bài đầu tiên nhé."),
-      n ? h("div.now", null, h("div", null, h("span", null, `${cur ? "Đang làm dở" : "Bài tiếp theo"}, module ${n.module}`), h("h2", null, n.title),
-        cur ? h("progress", { max: cur.steps.length, value: cur.pos, "aria-label": `Đã làm ${cur.pos} trên ${cur.steps.length} bước` }) : h("p", null, n.kind === "test" ? "Được bao nhiêu điểm cũng học tiếp được." : due ? "Ôn vài câu bài cũ rồi học bài mới." : "Học mới, luyện tập, rồi tự nói hoặc viết.")),
+    h("section.banner.hero", null, face(me), h("div", null, h("h1", null, `Chào ${me.name || "bạn"}`), h("p", null, doneN ? `Bạn đã xong ${doneN} trên ${ix.lessons.length} bài` : "Cùng bắt đầu bài đầu tiên nhé")), run > 0 && h("span", { role: "img", "aria-label": `${run} ngày liên tiếp` }, fire(run))),
+    h("div.cols", null, h("div", null,
+      n ? h("section.panel.now", null, h("div.line", null, h("div", null, h("p.soft", null, `${cur ? "Đang làm dở" : "Bài tiếp theo"}, module ${n.module}`), h("h2", null, n.title)), dot(n.kind === "test" ? "xong" : "hoc")),
+        cur ? h("div.prog", null, h("progress", { max: cur.steps.length, value: cur.pos, "aria-label": `Đã làm ${cur.pos} trên ${cur.steps.length} bước` }), h("b", null, `${cur.pos}/${cur.steps.length}`)) : h("p", null, n.kind === "test" ? "Được bao nhiêu điểm cũng học tiếp được." : due ? "Ôn vài câu bài cũ rồi học bài mới." : "Học mới, luyện tập, rồi tự nói hoặc viết."),
         btn("#/hoc/" + n.id, cur ? "Làm tiếp" : n.kind === "test" ? "Làm bài kiểm tra" : "Bắt đầu học"))
-        : h("div.now", null, h("div", null, h("h2", null, "Bạn đã học hết các bài hiện có"), h("p", null, "Ôn lại trong lúc chờ bài mới.")), btn("#/on", "Ôn tập"))),
-    cards.strip(),
-    (others.length > 0 || todo.length > 0) && h("section", null, h("h2", null, "Có thể làm tiếp"), h("ul.rows", null,
-      others.map(o => rowItem(shown(o), `Đã làm ${o.pos}/${o.steps.length} bước`, btn(goResume(o.lesson), "Làm tiếp", "second"))),
-      todo.slice(0, 4).map(l => { const r = lastSub(l.id), T = all.get(l.id).task; return rowItem(l.title, r ? "Có góp ý, muốn thì sửa lại" : T.kind === "speak" ? "Chưa nộp bài nói" : "Chưa nộp bài viết", btn("#/nop/" + l.id, r ? "Sửa lại" : T.kind === "speak" ? "Ghi âm" : "Viết bài", "second")); })),
-      todo.length > 4 && h("p.soft", null, `Còn ${todo.length - 4} bài chưa nộp nữa.`)),
-    h("section", null, h("h2", null, "Lộ trình"), h("div.path", null, ix.stages.map(stage))));
+        : h("section.panel.now", null, h("h2", null, "Bạn đã học hết các bài hiện có"), h("p", null, "Ôn lại trong lúc chờ bài mới."), btn("#/on", "Ôn tập")),
+      tasks.length > 0 && h("section.panel.today", null, h("h2", null, "Hôm nay"), h("ul.rows", null, tasks), todo.length > 3 && h("p.soft", null, `Còn ${todo.length - 3} bài chưa nộp nữa trong mục Đã làm.`))),
+      h("div", null,
+        h("section.panel", null, h("div.line", null, h("h2", null, "Tuần này"), run > 1 && fire(`${run} ngày liên tiếp`)), h("div.week", null, week(st.days).map(d => h("div", { class: d.today ? "now" : "", role: "img", "aria-label": `${d.name}: ${d.on ? "đã học" : "chưa học"}` }, h("i", { class: d.on ? "on" : "" }, d.on && icon("check")), d.name)))),
+        h("section.panel", null, h("h2", null, "Lộ trình"), h("div.path", null, ix.stages.map(stage))))));
 }
 function stage(s) {
   const ls = ix.lessons.filter(l => l.module[0] === String(s.id)), done = ls.filter(l => st.lessons[l.id]).length;
   const mods = ix.modules.filter(m => m.id[0] === String(s.id));
-  const head = [h("b", null, `Chặng ${s.id}`), h("span", null, s.title)];
+  const head = [h("b.num", { "aria-label": `Chặng ${s.id}` }, s.id), h("span", null, s.title)];
   if (!ls.length) return h("div.stage.later", null, h("div.sum", null, head, h("span.tag", null, "Sắp có")));
   const now = nextLesson();
   const have = mods.filter(m => ls.some(l => l.module === m.id)), later = mods.filter(m => !have.includes(m));
-  return h("details.stage", { open: true }, h("summary.sum", null, head, h("span.tag", null, `${done}/${ls.length} bài`)),
+  return h("details.stage", { open: true }, h("summary.sum", null, head, h("span.tag", null, `${done}/${ls.length} bài`), h("progress", { max: ls.length, value: done, "aria-label": `Đã xong ${done} trên ${ls.length} bài` })),
     have.map(m => { const ml = ls.filter(l => l.module === m.id), d = ml.filter(l => st.lessons[l.id]).length;
       return h("details.mod", { open: now ? now.module === m.id : false }, h("summary", null, h("b", null, `${m.id} ${m.title}`), h("span.soft", null, `${d}/${ml.length}`)),
         h("ul.rows", null, ml.map(l => {
@@ -94,7 +101,7 @@ export function work(tab) {
   const seen = ix.lessons.filter(l => st.lessons[l.id] || st.tests[l.id]).reverse();
   const tabs = h("div.seg", null, h("a", { href: "#/da-lam", "aria-current": !tab }, "Bài học"), h("a", { href: "#/da-lam/nop", "aria-current": !!tab }, `Bài nộp (${subs.length})`));
   if (tab) return show(h("h1", null, "Bài đã làm"), tabs, subs.length ? h("div.cards", null, [...subs].reverse().map(s => subCard(s, fixBtn(s)))) : h("p", null, "Chưa có bài nộp. Cuối mỗi bài học có một bài nói hoặc viết."));
-  show(h("h1", null, "Bài đã làm"), tabs, seen.length ? h("ul.rows", null, seen.map(l => {
+  show(h("h1", null, "Bài đã làm"), tabs, seen.length ? h("ul.rows.panel", null, seen.map(l => {
     const d = st.lessons[l.id], t = st.tests[l.id], s = lastSub(l.id);
     return rowItem(l.title, [`Đúng ${pct(t ? t.last : d.score)}`, d && when(d.at), s ? `bài nộp: ${SUB[verdict(s)].toLowerCase()}` : "chưa nộp bài"].filter(Boolean).join(", "), h("div.row", null, s && verdict(s) === "redo" && btn("#/nop/" + l.id, "Sửa bài nộp"), btn("#/xem/" + l.id, "Xem lại", "second")));
   })) : h("p", null, "Làm xong bài đầu tiên, bạn sẽ xem lại được ở đây."));
@@ -136,21 +143,31 @@ const wordList = L => h("ul.words", null, L.words.map(w => h("li", null, h("div.
 
 // ---- Hồ sơ ----
 export function profile(p, saved, out) {
-  let av = p.avatar || "";
+  let av = COLORS[p.avatar] ? p.avatar : "c1";
   const name = h("input.in", { id: "pn", maxLength: 40, required: true, value: p.name || "" }), goal = h("textarea.in", { id: "pg", rows: 2, maxLength: 200, value: p.goal || "", placeholder: "Ví dụ: nói chuyện được với người nước ngoài" });
-  const pics = ["", ...FACES].map(f => h("button.pic", { type: "button", "aria-pressed": f === av, "aria-label": f ? "Biểu tượng " + f : "Dùng chữ cái đầu của tên", onclick: () => { av = f; pics.forEach((b, i) => b.setAttribute("aria-pressed", ["", ...FACES][i] === f)); } }, f || (p.name || "A")[0].toUpperCase()));
+  const pics = Object.entries(COLORS).map(([c, t]) => h("button.pic", { type: "button", class: "pic " + c, "aria-pressed": c === av, "aria-label": "Màu " + t.toLowerCase(), onclick: () => { av = c; pics.forEach(b => b.setAttribute("aria-pressed", b.classList.contains(c))); } }, letter(p)));
   const many = h("select", { id: "pd" }, [5, 10, 15, 20].map(n => h("option", { value: n, selected: n === (p.daily_new ?? DAILY) }, `${n} từ`)));
   const m1 = h("p.hint", { role: "status" }), m2 = h("p.hint", { role: "status" }), b1 = h("button.main", null, "Lưu hồ sơ"), b2 = h("button.main", null, "Lưu mật khẩu mới");
   const p1 = h("input.in", { id: "p1", type: "password", autocomplete: "new-password", minLength: 8, required: true }), p2 = h("input.in", { id: "p2", type: "password", autocomplete: "new-password", required: true });
   // Phần đổi mật khẩu đóng sẵn, bấm mới mở.
   const openPw = h("button.second", { type: "button", onclick: () => toggle(true) }, "Đổi mật khẩu"), pwBox = pwForm();
   const toggle = on => { pwBox.hidden = !on; openPw.hidden = on; m2.textContent = ""; if (on) p1.focus(); else { p1.value = p2.value = ""; openPw.focus(); } };
-  show(h("div.line", null, h("h1", null, "Hồ sơ của bạn"), h("button.quiet", { type: "button", onclick: out }, "Đăng xuất")),
+  const mine = p.role === "learner" && st && ix ? progressBox() : null;
+  show(h("div.hello", null, face(p), h("div", null, h("h1", null, p.name || "Hồ sơ của bạn"), p.goal && h("p", null, p.goal))), mine,
+    h("h2", null, "Cài đặt"),
     h("form.box", { onsubmit: async e => { e.preventDefault(); const v = { name: name.value.trim(), avatar: av, goal: goal.value.trim() }; if (!v.name) return m1.textContent = "Nhập tên của bạn."; b1.disabled = true; m1.textContent = ""; try { await store.saveMe(v); Object.assign(p, v); if (p.role === "learner" && +many.value !== (p.daily_new ?? DAILY)) { await store.setDaily(+many.value); p.daily_new = +many.value; } toast("Đã lưu hồ sơ."); saved(); } catch (x) { m1.textContent = x.message; } b1.disabled = false; } },
-      h("label", { htmlFor: "pn" }, "Tên hiển thị"), name, h("fieldset", null, h("legend", null, "Biểu tượng"), h("div.pics", null, pics)), p.role === "learner" && [h("label", { htmlFor: "pg" }, "Mục tiêu học tiếng Anh"), goal, h("label", { htmlFor: "pd" }, "Số từ mới mỗi ngày"), many], p.email && h("p.soft", null, `Email đăng nhập: ${p.email}`), m1, b1),
-    !isDemo && [openPw, pwBox]);
+      h("label", { htmlFor: "pn" }, "Tên hiển thị"), name, h("fieldset", null, h("legend", null, "Màu đại diện"), h("div.pics", null, pics)), p.role === "learner" && [h("label", { htmlFor: "pg" }, "Mục tiêu học tiếng Anh"), goal, h("label", { htmlFor: "pd" }, "Số từ mới mỗi ngày"), many], p.email && h("p.soft", null, `Email đăng nhập: ${p.email}`), m1, b1),
+    h("div.row", null, !isDemo && openPw, h("button.second", { type: "button", onclick: out }, icon("ra"), "Đăng xuất")), !isDemo && pwBox);
   function pwForm() { return h("form.box", { hidden: true, onsubmit: async e => { e.preventDefault(); if (p1.value !== p2.value) return m2.textContent = "Hai mật khẩu chưa giống nhau."; b2.disabled = true; m2.textContent = ""; try { await store.newPassword(p1.value); p1.value = p2.value = ""; toast("Đã đổi mật khẩu."); toggle(false); } catch (x) { m2.textContent = x.message; } b2.disabled = false; } },
       h("h2", null, "Đổi mật khẩu"), h("label", { htmlFor: "p1" }, "Mật khẩu mới, ít nhất 8 ký tự"), p1, h("label", { htmlFor: "p2" }, "Nhập lại mật khẩu mới"), p2, m2, h("div.row", null, b2, h("button.quiet", { type: "button", onclick: () => toggle(false) }, "Hủy"))); }
+}
+
+function progressBox() {
+  const bs = earned(), got = bs.filter(b => b.ok).length, n = Object.keys(st.lessons).length, w = cards.tallyAll();
+  // Huy hiệu đã có nằm trước, còn lại xếp theo mức gần đạt nhất.
+  const order = [...bs].sort((a, b) => b.ok - a.ok || b.have / b.need - a.have / a.need);
+  return [h("section.stagebox", null, h("div.line", null, h("h2", null, "Tiến độ"), h("b", null, `${n}/${ix.lessons.length} bài`)), h("progress", { max: ix.lessons.length, value: n, "aria-label": `Đã xong ${n} trên ${ix.lessons.length} bài` }), h("div.line", null, h("span", null, `${w.known} từ đã nhớ`), h("span", null, `${w.learning} từ đang học`))),
+    h("section", null, h("div.line", null, h("h2", null, "Huy hiệu"), h("span.soft", null, `${got}/${bs.length}`)), h("ul.badges", null, order.map(b => h("li", { class: b.ok ? "ok" : "" }, h("span.medal", null, icon(b.icon)), h("b", null, b.name), h("small", null, b.ok ? b.how : `${b.how} (${b.have}/${b.need})`)))))];
 }
 
 const STEP = { review: "Nhớ lại bài cũ", card: "Bài mới", check: "Kiểm tra nhanh", guided: "Luyện tập", free: "Tự tạo câu", task: "Tự làm", redo: "Làm lại câu sai", test: "Kiểm tra" };
@@ -190,7 +207,7 @@ export function review() {
   const s = intro && resumeOf("on");
   const go = () => { if (s) return run(s); const o = { id: crypto.randomUUID(), kind: "review", lesson: "on", steps: buildReview(st, pool, 10, 6).map(x => ({ mode: "review", x })), pos: 0 }; begin(o); run(o); };
   show(h("h1", null, "Ôn tập"), cards.hubTop(),
-    h("ul.rows", null,
+    h("ul.rows.panel", null,
       intro && rowItem("Bài cũ", s ? `Đang ôn dở, đã làm ${s.pos}/${s.steps.length} câu` : due.length ? `${due.length} phần đến lượt ôn` : "Chưa có phần nào đến lượt, vẫn ôn thêm được", h("button.second", { type: "button", onclick: go }, s ? "Ôn tiếp" : "Ôn bài")),
       cards.weakRow(rowItem),
       rowItem("Sổ lỗi", bad ? `${bad} lỗi cần luyện` : "Chưa có lỗi nào cần luyện", btn("#/loi", "Xem lỗi", "second"))),
@@ -209,7 +226,7 @@ function run(s, L) {
   document.body.classList.add("focus");
   const key = sessKey(s.lesson);
   const persist = () => { if (s.kind !== "redo") local.write(key, s); };
-  const leave = h("a.quiet.exit", { href: s.kind === "review" ? "#/on" : s.kind === "redo" ? "#/xem/" + s.lesson : "#/", onclick: e => { if (s.kind === "review") { e.preventDefault(); persist(); review(); } } }, "Lưu và thoát");
+  const leave = h("a.exit", { href: s.kind === "review" ? "#/on" : s.kind === "redo" ? "#/xem/" + s.lesson : "#/", onclick: e => { if (s.kind === "review") { e.preventDefault(); persist(); review(); } } }, "Lưu và thoát");
   const next = () => { s.pos++; persist(); step(); };
   function step() {
     if (s.pos >= s.steps.length) return end();
@@ -241,13 +258,15 @@ function run(s, L) {
     const graded = res.filter(r => s.kind === "lesson" ? ["guided", "free", "check"].includes(r.mode) : s.kind === "redo" || r.mode !== "redo");
     const right = graded.filter(r => r.ok).length, score = graded.length ? right / graded.length : 1;
     if (s.kind !== "redo") { log({ type: "finish", session: s.id, kind: s.kind, lesson: s.lesson, score }); local.drop(key); }
-    calc(); await save();
+    const had = new Set(earned().filter(b => b.ok).map(b => b.id));
+    calc(); const fresh = earned().filter(b => b.ok && !had.has(b.id)); await save();
     if (location.hash !== here) return;
     document.body.classList.remove("focus");
     const wrong = [...new Set(res.filter(r => !r.ok).map(r => r.skill))];
     const low = s.kind === "test" && score < NEED.free, todo = s.kind !== "redo" && L?.task && !lastSub(L.id);
     show(h("section.banner.end", null, h("h1", null, s.kind === "redo" ? "Làm lại xong" : "Xong rồi"), h("p", null, `Đúng ${right} trên ${graded.length} câu (${pct(score)}).`),
       low && h("p", null, "Bạn vẫn học tiếp được. Các phần sai sẽ quay lại trong những lần ôn sau."),
+      fresh.length > 0 && h("ul.badges", null, fresh.map(b => h("li.ok", null, h("span.medal", null, icon(b.icon)), h("b", null, b.name), h("small", null, "Huy hiệu mới")))),
       h("div.row", null, todo && btn("#/nop/" + L.id, L.task.kind === "speak" ? "Làm bài nói" : "Làm bài viết"), btn("#/", todo ? "Để sau, về trang học" : "Về trang học", todo ? "second" : "main"), L && btn("#/xem/" + L.id, "Xem lại bài vừa làm", "second"))),
       wrong.length > 0 && h("section", null, h("h2", null, "Phần cần xem lại"), L && s.kind !== "redo" && h("p", null, "Muốn thì bạn làm lại ngay, hoặc để lúc khác trong mục Đã làm."), h("ul.rows", null, wrong.map(k => { const i = skillInfo(k); return rowItem(i.name, "Sẽ gặp lại ở lần ôn tới", i.lesson && st.lessons[i.lesson.id] ? btn("#/xem/" + i.lesson.id, "Xem lại", "second") : null); })),
         L && s.kind !== "redo" && btn("#/lam-lai/" + L.id, "Làm lại câu sai", "second")));
@@ -306,7 +325,7 @@ export function task(id) {
   } else {
     field = recorder();
   }
-  show(h("a.quiet.exit", { href: "#/" }, "Để sau"), h("h1", null, T.kind === "speak" ? "Bài nói" : "Bài viết"), h("p.lead", null, T.q),
+  show(h("a.back", { href: "#/" }, "Để sau"), h("h1", null, T.kind === "speak" ? "Bài nói" : "Bài viết"), h("p.lead", null, T.q),
     prev && verdict(prev) === "redo" && subCard(prev), prev && verdict(prev) === "pending" && h("p.hint", null, "Bài trước đang chờ chấm. Nộp thêm sẽ tạo một bài mới."),
     h("form.q", { onsubmit: async e => {
       e.preventDefault(); if (send.disabled) return;

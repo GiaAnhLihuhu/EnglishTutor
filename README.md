@@ -7,12 +7,12 @@ Web học tiếng Anh từ A1 đến A2, chạy trên GitHub Pages và dùng Sup
 Làm một lần, theo đúng thứ tự.
 
 1. **Tạo bảng.** Mở SQL Editor, tạo truy vấn mới, dán toàn bộ `supabase/cai-dat.sql` rồi bấm Run.
-2. **Tắt tự đăng ký.** Mở Authentication, vào Sign In / Providers, tắt "Allow new users to sign up".
-3. **Tạo tài khoản.** Mở Authentication, vào Users, chọn Add user rồi Create new user. Tạo một tài khoản admin và một tài khoản cho mỗi người học. Chọn Auto Confirm User.
+2. **Mở tạo tài khoản trên web.** Mở Authentication, vào Sign In / Providers, bật "Allow new users to sign up". Trong phần Email, tắt "Confirm email", vì email mặc định của Supabase chỉ gửi được cho thành viên của dự án. Tài khoản mới vẫn phải chờ admin duyệt mới vào học được.
+3. **Tạo tài khoản admin.** Mở Authentication, vào Users, chọn Add user rồi Create new user, chọn Auto Confirm User.
 4. **Đặt quyền admin.** Mở SQL Editor, dán `supabase/dat-admin.sql`, thay bằng email admin rồi bấm Run.
 5. **Lưu khóa Gemini.** Mở Edge Functions, vào Secrets, thêm Key là `GEMINI_API_KEY` và Value là khóa Gemini. Không đặt khóa này vào mã nguồn.
 6. **Tạo hàm chấm bài.** Mở Edge Functions, chọn Deploy a new function, Via Editor. Đặt tên `cham-bai`, thay toàn bộ mã mẫu bằng `supabase/functions/cham-bai/index.ts` rồi bấm Deploy.
-7. **Cho phép học.** Đăng nhập web bằng tài khoản admin, nhập tên cho từng người học rồi bấm Cho phép học.
+7. **Duyệt người học.** Người học bấm Tạo tài khoản trên web. Admin đăng nhập, vào Tổng quan, nhập tên rồi bấm Duyệt.
 
 Đã cài từ trước thì chạy thêm `supabase/cap-nhat-3.sql` để bật thẻ từ và nút Báo lỗi.
 
@@ -29,3 +29,7 @@ Mở thư mục `noi-dung` như một vault rồi bắt đầu từ ghi chú `Le
 Từ vựng theo chủ đề nằm trong `noi-dung/tu-vung`. Người học chỉ thấy chủ đề có `duyet: true` ở đầu ghi chú. Chế độ dùng thử hiện tất cả.
 
 Ghi chú riêng về người học đặt trong thư mục `rieng-tu`. Thư mục này không được đưa lên GitHub.
+
+## Giấy phép
+
+Icon Phosphor dùng giấy phép MIT, chữ Baloo 2 dùng SIL Open Font License. Bản giấy phép nằm trong `vendor` và `fonts`.

@@ -1,3 +1,4 @@
+import { svg } from "./icons.js";
 export function h(tag, props, ...kids) {
   const [name, ...cls] = tag.split(".");
   const el = document.createElement(name || "div");
@@ -43,8 +44,7 @@ export function say(text, slow) {
   u.onerror = e => { if (!["interrupted", "canceled"].includes(e.error)) toast("Chưa phát được tiếng. Kiểm tra âm lượng rồi bấm lại."); };
   speechSynthesis.speak(u);
 }
-const ICON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M4 9v6h4l5 4V5L8 9H4z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12"/></svg>';
-export const speaker = (text, label = "Nghe") => h("button.speak", { type: "button", "aria-label": `${label}: ${text}`, html: ICON, onclick: e => { e.stopPropagation(); say(text); } });
+export const speaker = (text, label = "Nghe") => h("button.speak", { type: "button", "aria-label": `${label}: ${text}`, html: svg("loa"), onclick: e => { e.stopPropagation(); say(text); } });
 // Dòng > trong bài giảng: dòng đầu là tiếng Anh, phần sau là tiếng Việt.
 export function lessonHtml(html) {
   const el = h("div.prose", { html });

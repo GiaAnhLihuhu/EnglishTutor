@@ -4,6 +4,7 @@ import { localDay, shuffle } from "./engine.js";
 import { rate, feed, plan, ask, quiz, daysTo, isDue, isWeak, stateOf, keyOf, KINDS, STATE, DAILY } from "./deck.js";
 import { question } from "./question.js";
 import { reportBtn } from "./report.js";
+import { svg } from "./icons.js";
 
 let me, topics = [], words = new Map(), rows = new Map(), done, log, off = false;
 const pend = () => "the.cho-gui." + me.id;
@@ -56,21 +57,23 @@ export function weakFirst(pool) {
   const hot = pool.filter(x => { const r = rows.get(keyOf(x.id.split("/")[2] || "")); return r && (isDue(r) || isWeak(r)); });
   return hot.length ? hot : pool;
 }
-const today = () => plan(words, rows, { daily: me.daily_new ?? DAILY, done: new Set(done()) });
+const todayPlan = () => plan(words, rows, { daily: me.daily_new ?? DAILY, done: new Set(done()) });
 const weak = () => [...rows.values()].filter(r => words.has(r.word) && isWeak(r)).map(r => words.get(r.word));
 const link = (href, text, cls = "main") => h("a." + cls, { href }, text);
 const line = p => [p.due.length && `${p.due.length} thẻ cần ôn`, p.fresh.length && `${p.fresh.length} từ mới`].filter(Boolean).join(", ");
 const offNote = () => off && h("p.hint", null, OFF + " Trong lúc chờ, thẻ chỉ lưu trên máy này.");
 
-export const waitingCount = () => { const p = today(); return p.due.length + p.fresh.length; };
-export function strip() {
-  const p = today(), n = p.due.length + p.fresh.length;
-  if (!n) return null;
-  return h("section.today", null, h("div", null, h("h2", null, "Thẻ từ hôm nay"), h("p", null, line(p) + ".")), link("#/the", "Ôn thẻ", "second"));
+export const list = () => [...rows.values()].filter(r => words.has(r.word));
+export const tallyAll = () => { const c = { known: 0, learning: 0 }; list().forEach(r => c[stateOf(r)]++); return c; };
+// Việc thẻ từ của hôm nay cho trang học. Ôn hết rồi thì hiện dấu đã xong.
+export function today(item) {
+  const p = todayPlan(), n = p.due.length + p.fresh.length, did = list().some(r => localDay(r.at) === localDay(new Date()));
+  if (n) return [item("Thẻ từ", line(p), link("#/the", "Ôn thẻ", "second"), "", "tu")];
+  return did ? [item("Thẻ từ", "Đã ôn xong hôm nay", h("span.tick", { role: "img", "aria-label": "Đã xong", html: svg("check") }), "", "tu")] : [];
 }
 export function hubTop() {
-  const p = today(), n = p.due.length + p.fresh.length;
-  return [offNote(), h("section.banner", null,
+  const p = todayPlan(), n = p.due.length + p.fresh.length;
+  return [offNote(), h("section.banner.solid", null,
     h("h2.big", null, n ? "Thẻ từ hôm nay" : words.size && rows.size ? "Hôm nay đã ôn xong thẻ" : "Chưa có thẻ nào"),
     h("p", null, n ? line(p) + "." : rows.size ? (p.tomorrow ? `Ngày mai có ${p.tomorrow} thẻ cần ôn.` : "Ngày mai chưa có thẻ nào đến hạn.") : "Học xong một bài hoặc chọn một chủ đề, từ mới sẽ vào đây."),
     h("div.row", null, n ? link("#/the", "Ôn thẻ") : link("#/tu-vung", "Chọn chủ đề từ vựng")))];
@@ -100,7 +103,7 @@ export function topic(id) {
   const T = find(id); if (!T) return location.hash = "#/tu-vung";
   const c = count(T.words), next = T.groups.find(g => g.words.some(w => !rows.has(w.key))), have = T.words.filter(w => rows.has(w.key)).length, at = "#/tu-vung/" + id;
   const n = next ? next.words.filter(w => !rows.has(w.key)).length : 0;
-  show(link("#/tu-vung", "Từ vựng", "back"), h("h1", null, T.title), h("div.tally", null, meter(T.words), h("p.soft", null, tally(T.words))),
+  show(link("#/tu-vung", "Từ vựng", "back"), h("h1", null, T.title), h("div.tally.panel", null, meter(T.words), h("p.soft", null, tally(T.words))),
     n > 0 && h("p", null, `Nhóm tiếp theo: ${next.title.toLowerCase()}.`),
     h("div.row", null, n > 0 && link(`${at}/hoc/${next.id}`, `Học ${n} từ mới`), have > 0 && link(at + "/luyen", "Luyện tập", n ? "second" : "main"), c.new > 0 && link(at + "/biet", "Kiểm tra từ đã biết", "second")),
     h("section", null, h("h2", null, "Các nhóm từ"), T.groups.map(g => h("details.more", { open: g === next }, h("summary", null, h("span", null, g.title), h("span.soft", null, tally(g.words))),
@@ -118,7 +121,7 @@ export function leave() {
   live = null;
 }
 export function daily() {
-  const p = today(), due = p.due.slice(0, MAX), fresh = p.fresh.slice(0, Math.max(0, MAX - due.length));
+  const p = todayPlan(), due = p.due.slice(0, MAX), fresh = p.fresh.slice(0, Math.max(0, MAX - due.length));
   open("Thẻ từ hôm nay", [...due.map(card), ...fresh.map(newCard)], "#/on");
 }
 export function weakSession() { open("Từ hay quên", practice(weak()), "#/on"); }
@@ -147,7 +150,7 @@ function open(title, queue, back) {
     if (live !== s) return;
     setKey(() => {});
     const it = queue.shift(); if (!it) return end();
-    const head = h("header.bar", null, h("div", null, h("b", null, title), h("span.soft", null, `${over.size} / ${all.size}`)), h("progress", { max: all.size, value: over.size, "aria-label": "Tiến độ" }), h("a.quiet.exit", { href: back }, "Thoát"));
+    const head = h("header.bar", null, h("div", null, h("b", null, title), h("span.soft", null, `${over.size} / ${all.size}`)), h("progress", { max: all.size, value: over.size, "aria-label": "Tiến độ" }), h("a.exit", { href: back }, "Thoát"));
     if (it.step === "intro") return show(head, intro(it));
     if (it.step === "quiz") return show(head, question(it.x, r => { s.n++; over.add(it.w.key); if (r.ok) { s.right++; s.known++; save(rate(null, it.w.key, "known", new Date(), { known: true })); } }, step));
     if (it.step === "ask" && (it.kind === "lat" || it.kind === "nghe") || it.flip) return show(head, flip(it));
@@ -199,7 +202,7 @@ function open(title, queue, back) {
     document.body.classList.remove("focus");
     const sent = await flush(); if (!sent && !off) toast("Chưa có mạng. Thẻ đã giữ trên máy và sẽ tự gửi sau.");
     if (location.hash !== here) return;
-    const p = today(), more = back === "#/on" && p.due.length;
+    const p = todayPlan(), more = back === "#/on" && p.due.length;
     show(offNote(), h("section.banner.end", null, h("h1", null, "Xong rồi"),
       h("p", null, isQuiz ? (known ? `Bạn đã biết ${known} trên ${n} từ. Những từ đó sẽ được hỏi lại sau ít ngày cho chắc.` : "Các từ này đều mới. Mình học dần từng nhóm nhé.") : `Nhớ ${right} trên ${n} thẻ.`),
       !isQuiz && p.tomorrow > 0 && h("p", null, `Ngày mai có ${p.tomorrow} thẻ cần ôn.`),

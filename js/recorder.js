@@ -1,9 +1,8 @@
 import { h } from "./ui.js";
+import { svg } from "./icons.js";
 // Ghi âm: bấm nút để bắt đầu rồi bấm lần nữa để dừng, hoặc giữ phím cách trên máy tính.
 // Bản ghi chỉ nằm trên máy cho tới khi người học bấm Nộp bài.
 const MAX = 60, MIN = 1; // giây
-const MIC = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11v1a6 6 0 0 0 12 0v-1M12 18v3"/></svg>`;
-const STOP = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10H7z"/></svg>`;
 export function recorder() {
   const keys = matchMedia("(hover: hover)").matches;
   const guide = keys ? "Giữ phím cách để nói, thả ra là dừng. Bạn cũng có thể bấm nút." : "Bấm một lần để nói, bấm lần nữa để dừng.";
@@ -15,7 +14,7 @@ export function recorder() {
 
   function draw(text) {
     const on = !!rec, ready = !!blob && !on && !opening;
-    mic.innerHTML = on ? STOP : MIC;
+    mic.innerHTML = svg(on ? "dung" : "mic");
     mic.setAttribute("aria-label", on ? "Dừng ghi âm" : "Bắt đầu ghi âm");
     mic.classList.toggle("on", on); mic.disabled = opening; mic.hidden = ready;
     player.hidden = !ready; row.hidden = !ready;

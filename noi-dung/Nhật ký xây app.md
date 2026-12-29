@@ -2,6 +2,25 @@
 
 Ghi lại đã làm gì với ứng dụng và vì sao, mới nhất nằm trên. Trở về [[Learning map]]. Ghi chú này nằm trong kho công khai, nên không ghi chuyện riêng của người học ở đây.
 
+## 29/12/2026: Giao diện mới, đợt 1
+
+**Đã làm**
+- Đổi cả app sang kiểu tím, vàng, trắng: nút vàng có viền dưới, khung trắng bo tròn, thẻ kiểu bìa hồ sơ, thanh tiến độ.
+- Đăng nhập và Tạo tài khoản nằm chung trong một khung. Tài khoản tự tạo phải chờ admin duyệt.
+- Trang học có việc hôm nay, chuỗi ngày và bảy ngày trong tuần. Hồ sơ có 12 huy hiệu.
+- Trang admin chia thẻ Tổng quan, Người học, Chấm bài, Nội dung. Tổng quan nhắc tài khoản chờ duyệt, bài chưa chấm và ai nghỉ từ 3 ngày.
+
+**Cần làm để bật**
+- Trong Supabase, bật "Allow new users to sign up" và tắt "Confirm email".
+
+**Quyết định**
+- Icon dùng bộ Phosphor, một kiểu cho cả app. Bản miễn phí của Flaticon chỉ có ảnh PNG và phải ghi nguồn trên web.
+- Bỏ hình đại diện emoji, thay bằng chữ cái đầu của tên trên màu nền tự chọn.
+- Chuỗi ngày và huy hiệu tính lại từ nhật ký học, nên không cần thêm bảng trong Supabase.
+
+**Đợt sau**
+- Giao bài có hạn, tạm khóa tài khoản, chấm lại bài, sửa và duyệt từ trên web, cài đặt, xuất dữ liệu.
+
 ## 29/12/2026: Đợt 1, thẻ từ và khu ôn tập
 
 **Đã làm**
