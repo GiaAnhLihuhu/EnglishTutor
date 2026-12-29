@@ -94,3 +94,4 @@ document.addEventListener("visibilitychange", async () => {
   try { await (me.role === "admin" ? admin : learner).refresh(); route(); } catch {}
 });
 boot();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(e => console.warn(e));

@@ -2,6 +2,11 @@
 
 Ghi lại đã làm gì với ứng dụng và vì sao, mới nhất nằm trên. Trở về [[Learning map]]. Ghi chú này nằm trong kho công khai, nên không ghi chuyện riêng của người học ở đây.
 
+## 29/12/2026: Thanh trên màu trắng, luôn tải bản mới
+
+- Trên laptop, thanh trên trong bài học, ôn tập, kiểm tra và thẻ từ chuyển sang nền trắng để tách khỏi menu tím.
+- Thêm `sw.js`. Trước đây trình duyệt giữ tệp cũ tới 10 phút sau mỗi lần đưa bản mới lên. Giờ tải lại trang là thấy bản mới.
+
 ## 29/12/2026: Đợt 2, chức năng admin
 
 **Đã làm**

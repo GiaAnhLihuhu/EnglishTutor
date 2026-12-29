@@ -259,6 +259,8 @@ dialog{border:0;color:inherit;width:min(26rem,calc(100vw - 2rem))}dialog[open]{d
  .focus:not(.admin) main{justify-items:center}.focus:not(.admin) main>:not(.bar){max-width:46rem}
  .focus:not(.admin) main>.back{justify-self:center;width:100%;justify-content:flex-start}
  .bar{margin:-2rem calc(-1*clamp(1.5rem,3vw,3.5rem)) 0;padding:1.25rem clamp(1.5rem,3vw,3.5rem) 1.5rem}
+ /* Cạnh menu tím thì thanh trên là màu trắng, để hai phần tách nhau */
+ .bar{background:var(--sheet);color:var(--deep);box-shadow:0 2px 0 var(--lilac)}.bar .soft{color:var(--soft)}.bar progress,.bar progress::-webkit-progress-bar{background:var(--lilac)}.exit{background:var(--lilac)}.bar :focus-visible{outline-color:var(--p)}
  .in:not(.admin) .hero{margin:0;background:none;color:inherit;padding:0;border-radius:0}.hero h1{color:var(--deep);font-size:1.9rem}.hero p{color:var(--soft)}.hero .face{width:3.25rem;height:3.25rem}.hero>[role=img]{display:none}.hero+.cols{margin-top:0}
  .cols{grid-template-columns:3fr 2fr;gap:1.25rem;align-items:start}
  .words{grid-template-columns:1fr 1fr;column-gap:2.5rem}.words li:nth-last-child(2):nth-child(odd){border:0}
