@@ -21,14 +21,24 @@ export async function loadAll() {
   const list = await Promise.all(ix.lessons.map(l => loadLesson(l.id)));
   return new Map(list.map(l => [l.id, l]));
 }
+const table = s => s.trim().split("\n").slice(2).map(l => l.split("|").slice(1, -1).map(c => c.trim()))
+  .filter(r => r.length === 6).map(([word, ipa, type, vi, chunk, eg]) => ({ word, ipa, type, vi, chunk, eg }));
+// Chủ đề từ vựng. Người học chỉ thấy chủ đề đã đánh dấu duyet trong ghi chú; admin và chế độ dùng thử thấy hết.
+export async function loadTopics() {
+  const ix = await loadIndex();
+  return Promise.all((ix.topics || []).map(async m => {
+    const [, fm, body] = (await (await get(BASE + "tu-vung/" + encodeURIComponent(m.file))).text()).match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/);
+    const groups = body.split(/^## /m).slice(1).map((p, i) => { const j = p.indexOf("\n"); return { id: i, title: p.slice(0, j).trim(), words: table(p.slice(j + 1)).map(w => ({ ...w, key: w.word.toLowerCase(), topic: m.id, group: i })) }; }).filter(g => g.words.length);
+    return { ...m, ready: /^duyet:\s*true\s*$/m.test(fm), groups, words: groups.flatMap(g => g.words) };
+  }));
+}
 function parse(text, meta) {
   const [, fm, body] = text.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/);
   const tests = /^tests:\s*(.+)$/m.exec(fm)?.[1].split(",").map(s => s.trim()) || [];
   const sec = {};
   for (const part of body.split(/^## /m).slice(1)) { const i = part.indexOf("\n"); sec[part.slice(0, i).trim()] = part.slice(i + 1).trim(); }
   const ex = JSON.parse(/```json\s*\n([\s\S]*?)\n```/.exec(sec["Bài tập"])[1]);
-  const words = (sec["Từ vựng"] || "").split("\n").slice(2).map(l => l.split("|").slice(1, -1).map(c => c.trim()))
-    .filter(r => r.length === 6).map(([word, ipa, type, vi, chunk, eg]) => ({ word, ipa, type, vi, chunk, eg }));
+  const words = table(sec["Từ vựng"] || "");
   const L = { ...meta, tests, words, vskill: "tu-" + meta.id, task: ex.task };
   for (const k of ["check", "guided", "free", "review"]) L[k] = (ex[k] || []).map((x, i) => ({ ...x, id: `${meta.id}/${k}/${i}`, k: meta.skill }));
   L.goals = marked.parse(sec["Mục tiêu"] || "");
@@ -63,7 +73,8 @@ export function poolMaker(all) {
 }
 const TAG = { "tu-loai": "Từ loại", "trat-tu-tu": "Trật tự từ", "chu-ngu-dong-tu": "Chủ ngữ và động từ", "so-gio-ngay": "Số, giờ, ngày", "am-cuoi": "Phát âm", "nguyen-am": "Phát âm", "bang-chu-cai": "Phát âm" };
 export function skillInfo(k) {
-  const L = index.lessons.find(l => l.skill === k || "tu-" + l.id === k);
+  const L = index.lessons.find(l => l.skill === k || "tu-" + l.id === k), T = !L && index.topics?.find(t => "tu-" + t.id === k);
+  if (T) return { name: "Từ vựng: " + T.title, tag: "Từ vựng", lesson: null };
   if (!L) return { name: k, tag: "Khác", lesson: null };
   const v = k !== L.skill;
   return { name: v ? "Từ vựng: " + L.title : L.title, tag: v ? "Từ vựng" : TAG[k] || "Ngữ pháp", lesson: L };

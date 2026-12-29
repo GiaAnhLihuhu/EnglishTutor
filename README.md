@@ -14,6 +14,8 @@ Làm một lần, theo đúng thứ tự.
 6. **Tạo hàm chấm bài.** Mở Edge Functions, chọn Deploy a new function, Via Editor. Đặt tên `cham-bai`, thay toàn bộ mã mẫu bằng `supabase/functions/cham-bai/index.ts` rồi bấm Deploy.
 7. **Cho phép học.** Đăng nhập web bằng tài khoản admin, nhập tên cho từng người học rồi bấm Cho phép học.
 
+Đã cài từ trước thì chạy thêm `supabase/cap-nhat-3.sql` để bật thẻ từ và nút Báo lỗi.
+
 ## Đưa lên GitHub Pages
 
 Đẩy mã lên nhánh `main`. Trong Settings, Pages, chọn Deploy from a branch, nhánh `main`, thư mục `/ (root)`.
@@ -23,5 +25,7 @@ Thêm `?thu` vào cuối địa chỉ web để dùng thử mà không cần tà
 ## Obsidian
 
 Mở thư mục `noi-dung` như một vault rồi bắt đầu từ ghi chú `Learning map`. Web đọc bài từ chính các ghi chú trong `noi-dung/bai-hoc`. Khi thêm bài mới, khai báo thêm trong `noi-dung/danh-sach.json`.
+
+Từ vựng theo chủ đề nằm trong `noi-dung/tu-vung`. Người học chỉ thấy chủ đề có `duyet: true` ở đầu ghi chú. Chế độ dùng thử hiện tất cả.
 
 Ghi chú riêng về người học đặt trong thư mục `rieng-tu`. Thư mục này không được đưa lên GitHub.

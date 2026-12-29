@@ -18,6 +18,8 @@ export function replay(events, subs = []) {
   const list = [...events].sort((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : a.id < b.id ? -1 : 1);
   for (const { at, data: e } of list) {
     st.lastAt = at;
+    // Một buổi ôn thẻ chỉ góp vào số câu trong ngày. Lịch của từng từ nằm ở bảng thẻ.
+    if (e.type === "cards") { const day = localDay(at); st.days[day] = (st.days[day] || 0) + e.n; continue; }
     const s = sessions[e.session] ||= { review: {}, touched: new Set(), lesson: e.lesson, answered: {} };
     if (e.type === "start") { Object.assign(s, { id: e.session, at, kind: e.kind, steps: e.steps }); continue; }
     if (e.type === "answer") { const day = localDay(at); st.days[day] = (st.days[day] || 0) + 1; s.answered[e.item] = e.ok; s.lastAt = at; }

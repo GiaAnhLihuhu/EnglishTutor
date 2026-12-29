@@ -1,14 +1,18 @@
 import { h, show, pct, when, toast } from "./ui.js";
 import { store, isDemo } from "./store.js";
 import { replay, STATUS, NEED, localDay } from "./engine.js";
-import { skillInfo } from "./content.js";
+import { skillInfo, loadTopics } from "./content.js";
+import { adminStats, wordMap } from "./cards.js";
 import { initShared, skillList, errorList, subCard, hello, face, lookBody } from "./learner.js";
 let me, all, evs = new Map();
-let ix, people = [], data = new Map(), subs = [];
-export async function start(p) { me = p; ({ ix, all } = await initShared()); await refresh(); }
+let ix, people = [], data = new Map(), subs = [], dict = new Map(), reps = [], decks = new Map();
+export async function start(p) { me = p; ({ ix, all } = await initShared()); dict = wordMap(all, await loadTopics().catch(() => [])); await refresh(); }
 export async function refresh() {
   [people, subs] = await Promise.all([store.people(), store.subs()]);
   const ls = people.filter(p => p.role === "learner");
+  // Chưa chạy bản cập nhật 3 thì hai phần này để trống.
+  reps = await store.reports().catch(() => []);
+  decks = new Map(await Promise.all(ls.map(async p => [p.id, await store.cards(p.id).catch(() => null)])));
   const ev = await Promise.all(ls.map(p => store.events(p.id)));
   evs = new Map(ls.map((p, i) => [p.id, ev[i]]));
   data = new Map(ls.map((p, i) => [p.id, replay(ev[i], subs.filter(s => s.learner_id === p.id))]));
@@ -43,6 +47,7 @@ export async function person(id) {
     h("section", null, h("h2", null, "Số câu trả lời trong 14 ngày"), h("div.days", { role: "img", "aria-label": days.map(([d, n]) => `${d.getDate()}/${d.getMonth() + 1}: ${n}`).join(", ") }, days.map(([d, n]) => h("div", { title: `${d.getDate()}/${d.getMonth() + 1}: ${n} câu` }, h("span", null, n || ""), h("i", { style: `height:${n / dm * 72}px` }), h("small", null, d.getDate()))))),
     h("section", null, h("h2", null, "Lỗi hay gặp nhất"), top.length ? h("ul.bars", null, top.map(([t, n]) => h("li", null, h("span", null, t), h("i", { style: `width:${n / max * 100}%` }), h("b", null, n)))) : h("p.soft", null, "Chưa có lỗi nào.")),
     h("section", null, h("h2", null, "Mức độ từng phần"), skillList(st, true)),
+    deckBox(decks.get(id)),
     h("section", null, h("h2", null, "Bài đã làm"), h("ul.rows", null, ix.lessons.filter(l => st.lessons[l.id] || st.tests[l.id]).map(l => h("li", null, h("div", null, h("b", null, l.title), h("span", null, `Đúng ${pct(st.tests[l.id] ? st.tests[l.id].last : st.lessons[l.id].score)}${st.tests[l.id]?.last < NEED.free ? ", dưới mức 80%" : ""}`)), h("a.second", { href: `#/nguoi/${id}/${l.id}` }, "Xem bài làm"))))),
     h("section", null, h("h2", null, "Bài đã nộp"), subs.filter(s => s.learner_id === id).reverse().map(s => s.status === "pending" ? marker(s) : subCard(s)), !subs.some(s => s.learner_id === id) && h("p.soft", null, "Chưa nộp bài nào.")),
     h("section", null, h("h2", null, "Sổ lỗi"), errorList(st.errors, 30)),
@@ -54,7 +59,17 @@ export function personWork(id, lid) {
 }
 export function mark() {
   const list = pend();
-  show(h("h1", null, "Chấm bài"), list.length > 0 && h("p", null, "Kết quả của bạn được ưu tiên hơn Gemini. Bài bạn không chấm sẽ dùng kết quả của Gemini."), !list.length && h("p", null, "Bạn đã chấm hết các bài."), list.map(s => h("div.box", null, h("h2", null, name(people.find(p => p.id === s.learner_id) || { name: "Người học" })), marker(s))));
+  show(h("h1", null, "Chấm bài"), list.length > 0 && h("p", null, "Kết quả của bạn được ưu tiên hơn Gemini. Bài bạn không chấm sẽ dùng kết quả của Gemini."), !list.length && h("p", null, "Bạn đã chấm hết các bài."), reportBox(), list.map(s => h("div.box", null, h("h2", null, name(people.find(p => p.id === s.learner_id) || { name: "Người học" })), marker(s))));
+}
+function deckBox(list) {
+  if (!list) return null;
+  const s = adminStats(list, dict);
+  return h("section", null, h("h2", null, "Thẻ từ"), s.total ? [h("dl.facts", null, [["Đã học", s.total], ["Đã nhớ", s.known], ["Cần ôn hôm nay", s.due], ["Ôn trong hôm nay", s.today]].map(([a, b]) => h("div", null, h("dt", null, a), h("dd", null, b)))), s.weak.length > 0 && h("p", null, "Từ hay quên: ", h("span.en", null, s.weak.map(w => w.word).join(", ")))] : h("p.soft", null, "Chưa ôn thẻ nào."));
+}
+function reportBox() {
+  if (!reps.length) return null;
+  return h("section", null, h("h2", null, `Nội dung bị báo lỗi (${reps.length})`), reps.map(r => h("article.sub", null, h("div.line", null, h("b", null, r.kind), h("span.soft", null, when(r.created_at))), h("p.en", null, r.content), r.note && h("p", null, r.note), h("p.soft", null, `${name(people.find(p => p.id === r.learner_id) || { name: "Người học" })}, mã ${r.item}`),
+    h("button.second", { type: "button", onclick: async () => { try { await store.closeReport(r.id); reps = reps.filter(x => x !== r); toast("Đã đánh dấu xử lý xong."); mark(); } catch (e) { toast(e.message); } } }, "Đã sửa xong"))));
 }
 const TAGS = ["Thiếu -s/-es", "To be", "Thiếu từ", "Trật tự từ", "Từ loại", "Từ vựng", "Chính tả", "Dấu câu, viết hoa", "Phát âm", "Thì", "Giới từ", "Khác"];
 function marker(s) {

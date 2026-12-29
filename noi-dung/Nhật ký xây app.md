@@ -1,0 +1,44 @@
+# Nhật ký xây app
+
+Ghi lại đã làm gì với ứng dụng và vì sao, mới nhất nằm trên. Trở về [[Learning map]]. Ghi chú này nằm trong kho công khai, nên không ghi chuyện riêng của người học ở đây.
+
+## 29/12/2026: Đợt 1, thẻ từ và khu ôn tập
+
+**Đã làm**
+- Mục Từ vựng mới, 4 chủ đề A1 đầu tiên, 172 từ: [[Me and my family]], [[Numbers, days and time]], [[Colours and shapes]], [[Clothes]].
+- Thẻ từ có lịch ôn riêng cho từng từ, tính theo ngày. Hỏi khó dần: nhìn nghĩa, nghe, tự gõ, điền vào câu.
+- Mỗi ngày mặc định 10 từ mới, đổi được trong Hồ sơ. Từ trong bài đã học tự vào bộ thẻ.
+- Sai từ nào trong bài học thì thẻ của từ đó quay lại sớm. Từ đang yếu được ưu tiên ở phần nhớ lại bài cũ.
+- Khu Ôn tập gom thẻ hôm nay, bài cũ, từ hay quên và sổ lỗi.
+- Nút Báo lỗi ở thẻ và câu hỏi. Admin xem trong mục Chấm bài.
+
+**Cần làm để bật**
+- Chạy `supabase/cap-nhat-3.sql` trong Supabase.
+- Soát từng chủ đề rồi đánh dấu ô `duyet`. Chủ đề chưa duyệt chỉ hiện ở chế độ dùng thử.
+
+**Quyết định**
+- Lịch ôn dùng thuật toán FSRS qua thư viện mã nguồn mở `ts-fsrs`.
+- Cấp độ từ được so với danh sách CEFR-J. Vài từ thuộc A2 vẫn giữ vì cần cho chủ đề, như *married*, *cheap*, *triangle*.
+
+## 29/12/2026: Cài skill thiết kế
+
+- Impeccable 4.13.22: `impeccable`, kèm 5 agent phụ. Đã tắt gửi dữ liệu sử dụng và không bật phần tự chạy sau mỗi lần sửa tệp.
+- Emil Kowalski: `mobile-native`, `gestures`, `emil-design-eng`.
+- Tất cả nằm trong `.claude` và `.impeccable`, đã được bỏ qua khi đưa lên GitHub.
+
+## 29/12/2026: Đề xuất mở rộng
+
+- Viết đề xuất chương trình đầy đủ cho từ vựng, ngữ pháp, nghe, đọc, viết, nói, chia 6 đợt. Chọn bắt đầu từ thẻ từ và khu ôn tập.
+
+## 27/12/2026: Bản đầu của web
+
+- Chặng 0 với 7 bài học và 2 bài kiểm tra, đăng nhập, lưu tiến độ, trang admin.
+- Gemini chấm bài nói, bài viết và xét các câu gõ khác mẫu. Admin chấm thì theo admin.
+- Giao diện gọn hơn, hồ sơ cá nhân, làm tiếp bài dở, xem lại và làm lại câu sai.
+- Điểm thấp vẫn được học tiếp. Phần sai quay lại khi ôn.
+- Ghi âm bằng nút bấm hoặc giữ phím cách, nghe lại rồi mới nộp.
+- Đổi mật khẩu được thu gọn, bấm mới mở.
+
+## Mẫu cho lần sau
+
+Ngày, đã làm gì, vì sao, còn việc gì.

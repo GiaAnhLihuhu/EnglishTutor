@@ -2,6 +2,7 @@ import { h, say, speaker } from "./ui.js";
 import { shuffle, same, diagnose, norm } from "./engine.js";
 import { skillInfo } from "./content.js";
 import { store } from "./store.js";
+import { reportBtn } from "./report.js";
 // Câu tự viết có nhiều cách nói đúng, nên câu không khớp mẫu được Gemini xét lại.
 // Câu nghe chép và câu điền một từ chỉ có một đáp án, không cần hỏi.
 export const openEnded = x => !x.say && (x.t === "order" || (x.t === "gap" && x.a[0].split(" ").length > 2));
@@ -131,7 +132,7 @@ export function question(x, onAnswer, onNext) {
   }
   function panel(kind, ...body) {
     const next = nextBtn();
-    out.replaceChildren(h("div.fb", { class: "fb " + kind }, ...body, next));
+    out.replaceChildren(h("div.fb", { class: "fb " + kind }, ...body, next, kind !== "wait" && reportBtn(x.id, [x.q, x.en || x.say || x.s, expected(x)].filter(Boolean).join(" | "))));
     next.focus({ preventScroll: true }); next.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }
   if (x.say) setTimeout(() => form.isConnected && say(x.say), 350);

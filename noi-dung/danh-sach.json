@@ -302,5 +302,27 @@
    "module": "0.2",
    "title": "Kiểm tra Module 0.2"
   }
+ ],
+ "topics": [
+  {
+   "id": "A1.01",
+   "file": "Me and my family.md",
+   "title": "Bản thân và gia đình"
+  },
+  {
+   "id": "A1.02",
+   "file": "Numbers, days and time.md",
+   "title": "Số, ngày và giờ"
+  },
+  {
+   "id": "A1.03",
+   "file": "Colours and shapes.md",
+   "title": "Màu sắc và hình dạng"
+  },
+  {
+   "id": "A1.04",
+   "file": "Clothes.md",
+   "title": "Quần áo"
+  }
  ]
 }

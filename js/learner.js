@@ -1,20 +1,27 @@
 import { h, show, pct, when, toast, say, speaker, lessonHtml } from "./ui.js";
 import { store, isDemo, queue, flush, waiting, local } from "./store.js";
 import { replay, verdict, buildReview, dueSkills, pick, shuffle, STATUS, NEED } from "./engine.js";
-import { loadIndex, loadAll, vocabItems, poolMaker, findItem, skillInfo } from "./content.js";
+import { loadIndex, loadAll, loadTopics, vocabItems, poolMaker, findItem, skillInfo } from "./content.js";
 import { question } from "./question.js";
 import { recorder } from "./recorder.js";
+import * as cards from "./cards.js";
+import { reportAs } from "./report.js";
+import { DAILY } from "./deck.js";
 
 let me, ix, all, pool, events = [], subs = [], st;
 export async function start(profile) {
   me = profile;
   [ix, all] = await Promise.all([loadIndex(), loadAll()]);
   pool = poolMaker(all);
+  reportAs(me.id);
+  // Chưa tải được chủ đề thì bài học vẫn mở bình thường.
+  const tops = await loadTopics().catch(e => (console.warn(e), []));
+  cards.setup(me, all, tops.filter(t => t.ready || isDemo), { log: d => { log(d); calc(); flush(me.id); }, done: () => Object.keys(st?.lessons || {}) });
   await refresh();
 }
 export async function refresh() {
   await flush(me.id);
-  const [e, s] = await Promise.all([store.events(me.id), store.subs(me.id)]);
+  const [e, s] = await Promise.all([store.events(me.id), store.subs(me.id), cards.refresh()]);
   const have = new Set(e.map(x => x.id));
   events = [...e, ...waiting(me.id).filter(x => !have.has(x.id))]; subs = s; calc();
 }
@@ -57,6 +64,7 @@ export function home() {
         cur ? h("progress", { max: cur.steps.length, value: cur.pos, "aria-label": `Đã làm ${cur.pos} trên ${cur.steps.length} bước` }) : h("p", null, n.kind === "test" ? "Được bao nhiêu điểm cũng học tiếp được." : due ? "Ôn vài câu bài cũ rồi học bài mới." : "Học mới, luyện tập, rồi tự nói hoặc viết.")),
         btn("#/hoc/" + n.id, cur ? "Làm tiếp" : n.kind === "test" ? "Làm bài kiểm tra" : "Bắt đầu học"))
         : h("div.now", null, h("div", null, h("h2", null, "Bạn đã học hết các bài hiện có"), h("p", null, "Ôn lại trong lúc chờ bài mới.")), btn("#/on", "Ôn tập"))),
+    cards.strip(),
     (others.length > 0 || todo.length > 0) && h("section", null, h("h2", null, "Có thể làm tiếp"), h("ul.rows", null,
       others.map(o => rowItem(shown(o), `Đã làm ${o.pos}/${o.steps.length} bước`, btn(goResume(o.lesson), "Làm tiếp", "second"))),
       todo.slice(0, 4).map(l => { const r = lastSub(l.id), T = all.get(l.id).task; return rowItem(l.title, r ? "Có góp ý, muốn thì sửa lại" : T.kind === "speak" ? "Chưa nộp bài nói" : "Chưa nộp bài viết", btn("#/nop/" + l.id, r ? "Sửa lại" : T.kind === "speak" ? "Ghi âm" : "Viết bài", "second")); })),
@@ -131,14 +139,15 @@ export function profile(p, saved, out) {
   let av = p.avatar || "";
   const name = h("input.in", { id: "pn", maxLength: 40, required: true, value: p.name || "" }), goal = h("textarea.in", { id: "pg", rows: 2, maxLength: 200, value: p.goal || "", placeholder: "Ví dụ: nói chuyện được với người nước ngoài" });
   const pics = ["", ...FACES].map(f => h("button.pic", { type: "button", "aria-pressed": f === av, "aria-label": f ? "Biểu tượng " + f : "Dùng chữ cái đầu của tên", onclick: () => { av = f; pics.forEach((b, i) => b.setAttribute("aria-pressed", ["", ...FACES][i] === f)); } }, f || (p.name || "A")[0].toUpperCase()));
+  const many = h("select", { id: "pd" }, [5, 10, 15, 20].map(n => h("option", { value: n, selected: n === (p.daily_new ?? DAILY) }, `${n} từ`)));
   const m1 = h("p.hint", { role: "status" }), m2 = h("p.hint", { role: "status" }), b1 = h("button.main", null, "Lưu hồ sơ"), b2 = h("button.main", null, "Lưu mật khẩu mới");
   const p1 = h("input.in", { id: "p1", type: "password", autocomplete: "new-password", minLength: 8, required: true }), p2 = h("input.in", { id: "p2", type: "password", autocomplete: "new-password", required: true });
   // Phần đổi mật khẩu đóng sẵn, bấm mới mở.
   const openPw = h("button.second", { type: "button", onclick: () => toggle(true) }, "Đổi mật khẩu"), pwBox = pwForm();
   const toggle = on => { pwBox.hidden = !on; openPw.hidden = on; m2.textContent = ""; if (on) p1.focus(); else { p1.value = p2.value = ""; openPw.focus(); } };
   show(h("div.line", null, h("h1", null, "Hồ sơ của bạn"), h("button.quiet", { type: "button", onclick: out }, "Đăng xuất")),
-    h("form.box", { onsubmit: async e => { e.preventDefault(); const v = { name: name.value.trim(), avatar: av, goal: goal.value.trim() }; if (!v.name) return m1.textContent = "Nhập tên của bạn."; b1.disabled = true; m1.textContent = ""; try { await store.saveMe(v); Object.assign(p, v); toast("Đã lưu hồ sơ."); saved(); } catch (x) { m1.textContent = x.message; } b1.disabled = false; } },
-      h("label", { htmlFor: "pn" }, "Tên hiển thị"), name, h("fieldset", null, h("legend", null, "Biểu tượng"), h("div.pics", null, pics)), p.role === "learner" && [h("label", { htmlFor: "pg" }, "Mục tiêu học tiếng Anh"), goal], p.email && h("p.soft", null, `Email đăng nhập: ${p.email}`), m1, b1),
+    h("form.box", { onsubmit: async e => { e.preventDefault(); const v = { name: name.value.trim(), avatar: av, goal: goal.value.trim() }; if (!v.name) return m1.textContent = "Nhập tên của bạn."; b1.disabled = true; m1.textContent = ""; try { await store.saveMe(v); Object.assign(p, v); if (p.role === "learner" && +many.value !== (p.daily_new ?? DAILY)) { await store.setDaily(+many.value); p.daily_new = +many.value; } toast("Đã lưu hồ sơ."); saved(); } catch (x) { m1.textContent = x.message; } b1.disabled = false; } },
+      h("label", { htmlFor: "pn" }, "Tên hiển thị"), name, h("fieldset", null, h("legend", null, "Biểu tượng"), h("div.pics", null, pics)), p.role === "learner" && [h("label", { htmlFor: "pg" }, "Mục tiêu học tiếng Anh"), goal, h("label", { htmlFor: "pd" }, "Số từ mới mỗi ngày"), many], p.email && h("p.soft", null, `Email đăng nhập: ${p.email}`), m1, b1),
     !isDemo && [openPw, pwBox]);
   function pwForm() { return h("form.box", { hidden: true, onsubmit: async e => { e.preventDefault(); if (p1.value !== p2.value) return m2.textContent = "Hai mật khẩu chưa giống nhau."; b2.disabled = true; m2.textContent = ""; try { await store.newPassword(p1.value); p1.value = p2.value = ""; toast("Đã đổi mật khẩu."); toggle(false); } catch (x) { m2.textContent = x.message; } b2.disabled = false; } },
       h("h2", null, "Đổi mật khẩu"), h("label", { htmlFor: "p1" }, "Mật khẩu mới, ít nhất 8 ký tự"), p1, h("label", { htmlFor: "p2" }, "Nhập lại mật khẩu mới"), p2, m2, h("div.row", null, b2, h("button.quiet", { type: "button", onclick: () => toggle(false) }, "Hủy"))); }
@@ -158,7 +167,7 @@ export async function lesson(id) {
       const v = ix.lessons.filter(l => l.module === L.module && l.kind === "lesson").map(l => "tu-" + l.id);
       steps = Q("test", shuffle([...L.tests.flatMap(k => pick(pool(k), st.skills[k]?.seen, 3)), ...v.flatMap(k => pick(pool(k), st.skills[k]?.seen, 1))]));
     } else steps = [
-      ...Q("review", buildReview(st, k => k === L.skill || k === L.vskill ? [] : pool(k), 5)),
+      ...Q("review", buildReview(st, k => k === L.skill || k === L.vskill ? [] : k.startsWith("tu-") ? cards.weakFirst(pool(k)) : pool(k), 5)),
       { mode: "card", goals: true }, ...L.cards.map((_, i) => ({ mode: "card", card: i })), { mode: "card", words: true },
       ...Q("check", L.check), { mode: "card", mistakes: true },
       ...Q("guided", [...L.guided, ...shuffle(vocabItems(L, ["nghia"])).slice(0, 3)]),
@@ -177,14 +186,15 @@ function begin(s) {
 }
 export function review() {
   document.body.classList.remove("focus");
-  const due = dueSkills(st);
-  const intro = Object.values(st.skills).filter(k => k.introduced);
-  if (!intro.length) return show(h("h1", null, "Ôn tập"), h("p", null, "Học xong bài đầu tiên thì phần ôn tập sẽ mở ở đây."), h("a.main", { href: "#/" }, "Về trang học"));
-  const s = resumeOf("on");
-  show(h("h1", null, "Ôn tập"),
-    h("p", null, due.length ? `Có ${due.length} mục đến lượt ôn.` : "Chưa có mục nào đến lượt. Bạn vẫn có thể ôn thêm."),
-    h("button.main", { onclick: () => { if (s) return run(s); const o = { id: crypto.randomUUID(), kind: "review", lesson: "on", steps: buildReview(st, pool, 10, 6).map(x => ({ mode: "review", x })), pos: 0 }; begin(o); run(o); } }, s ? "Ôn tiếp" : "Bắt đầu ôn"),
-    h("h2", null, "Mức độ nhớ"), skillList(st));
+  const due = dueSkills(st), intro = Object.values(st.skills).some(k => k.introduced), bad = st.errors.filter(e => e.state !== "done").length;
+  const s = intro && resumeOf("on");
+  const go = () => { if (s) return run(s); const o = { id: crypto.randomUUID(), kind: "review", lesson: "on", steps: buildReview(st, pool, 10, 6).map(x => ({ mode: "review", x })), pos: 0 }; begin(o); run(o); };
+  show(h("h1", null, "Ôn tập"), cards.hubTop(),
+    h("ul.rows", null,
+      intro && rowItem("Bài cũ", s ? `Đang ôn dở, đã làm ${s.pos}/${s.steps.length} câu` : due.length ? `${due.length} phần đến lượt ôn` : "Chưa có phần nào đến lượt, vẫn ôn thêm được", h("button.second", { type: "button", onclick: go }, s ? "Ôn tiếp" : "Ôn bài")),
+      cards.weakRow(rowItem),
+      rowItem("Sổ lỗi", bad ? `${bad} lỗi cần luyện` : "Chưa có lỗi nào cần luyện", btn("#/loi", "Xem lỗi", "second"))),
+    intro && h("details.more", null, h("summary", null, "Mức độ nhớ từng phần"), skillList(st)));
 }
 export function skillList(st, admin) {
   const ks = Object.values(st.skills).filter(k => k.status !== "new");
@@ -206,7 +216,7 @@ function run(s, L) {
     const c = s.steps[s.pos], num = s.pos + 1;
     const head = h("header.bar", null, h("div", null, h("b", null, STEP[c.mode]), h("span.soft", null, `${num} / ${s.steps.length}`)), h("progress", { max: s.steps.length, value: s.pos, "aria-label": "Tiến độ bài học" }), leave);
     if (c.mode === "card") return show(head, card(c));
-    const keep = r => { log({ type: "answer", session: s.id, lesson: s.lesson, skill: c.x.k, item: c.x.id, mode: c.mode, ok: r.ok, answer: r.answer.slice(0, 500), ...(r.by && { by: r.by }), ...(r.ok ? r.by && { why: r.why } : { expected: r.expected, tag: r.tag, why: r.why }) }); flush(me.id); };
+    const keep = r => { log({ type: "answer", session: s.id, lesson: s.lesson, skill: c.x.k, item: c.x.id, mode: c.mode, ok: r.ok, answer: r.answer.slice(0, 500), ...(r.by && { by: r.by }), ...(r.ok ? r.by && { why: r.why } : { expected: r.expected, tag: r.tag, why: r.why }) }); cards.fromLesson(c.x.id, r.ok); flush(me.id); };
     show(head, question(c.x, r => {
       const at = s.pos;
       s.pos++; persist(); s.pos--;
@@ -247,7 +257,7 @@ function run(s, L) {
 
 export function errors() {
   const open = st.errors.filter(e => e.state !== "done"), done = st.errors.length - open.length;
-  show(h("h1", null, "Sổ lỗi"), h("p", null, st.errors.length ? `Còn ${open.length} lỗi cần luyện, đã sửa được ${done}. Một lỗi được gạch khi bạn làm đúng câu khác ở hai lần học.` : "Chưa có lỗi nào. Khi bạn trả lời sai, câu đó sẽ nằm ở đây kèm lời giải thích."), errorList(st.errors));
+  show(btn("#/on", "Ôn tập", "back"), h("h1", null, "Sổ lỗi"), h("p", null, st.errors.length ? `Còn ${open.length} lỗi cần luyện, đã sửa được ${done}. Một lỗi được gạch khi bạn làm đúng câu khác ở hai lần học.` : "Chưa có lỗi nào. Khi bạn trả lời sai, câu đó sẽ nằm ở đây kèm lời giải thích."), errorList(st.errors));
 }
 export function errorList(list, max = 100) {
   const S = { open: "Chưa ôn", doing: "Đang ôn", done: "Đã sửa" };

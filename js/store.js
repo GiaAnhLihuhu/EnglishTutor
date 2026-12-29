@@ -29,14 +29,27 @@ function demo() {
     async setPerson() {},
     async note(uid) { return read("demo.note." + uid, ""); },
     async saveNote(uid, body) { write("demo.note." + uid, body); },
+    async cards(uid) { return Object.values(read("demo.cards." + uid, {})); },
+    async saveCards(uid, rows) { const all = read("demo.cards." + uid, {}); for (const r of rows) all[r.word] = r; if (!write("demo.cards." + uid, all)) throw Error("Bộ nhớ máy đã đầy."); },
+    async setDaily(n) { const k = "demo.me." + read("demo.who"); write(k, { ...read(k, {}), daily_new: n }); },
+    async report(r) { write("demo.reports", [...read("demo.reports", []), { done: false, created_at: new Date().toISOString(), ...r }]); },
+    async reports() { return read("demo.reports", []).filter(r => !r.done); },
+    async closeReport(id) { write("demo.reports", read("demo.reports", []).map(r => r.id === id ? { ...r, done: true } : r)); },
   };
 }
 
+export const OFF = "Phần này chưa được bật. Nhờ admin chạy tệp cap-nhat-3.sql trong Supabase.";
 function remote() {
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   const ok = ({ data, error }) => { if (error) throw error; return data; };
   // Supabase trả tối đa 1000 dòng mỗi lần, nên đọc theo trang.
   const all = async make => { const out = []; for (let i = 0; ; i += 1000) { const d = ok(await make().range(i, i + 999)); out.push(...d); if (d.length < 1000) return out; } };
+  // Bảng của bản cập nhật 3. Chưa chạy tệp SQL thì báo rõ, các phần khác vẫn chạy.
+  const part = ({ data, error }) => {
+    if (error) throw Object.assign(Error(["PGRST205", "PGRST202", "42P01", "42883"].includes(error.code) ? OFF : "Chưa lưu được. Kiểm tra mạng rồi thử lại."), { off: ["PGRST205", "PGRST202", "42P01", "42883"].includes(error.code) });
+    return data;
+  };
+  const all1 = async make => { const out = []; for (let i = 0; ; i += 1000) { const r = await make().range(i, i + 999); if (r.error) return r; out.push(...r.data); if (r.data.length < 1000) return { data: out }; } };
   return {
     async profile() {
       const { data: { session } } = await sb.auth.getSession();
@@ -85,6 +98,12 @@ function remote() {
     async people() { return (await all(() => sb.from("profiles").select("*").order("created_at").order("id"))).filter(p => p.role !== "admin"); },
     async setPerson(id, patch) { ok(await sb.from("profiles").update(patch).eq("id", id)); },
     async note(uid) { return ok(await sb.from("teacher_notes").select("body").eq("learner_id", uid).maybeSingle())?.body || ""; },
+    async cards(uid) { return part(await all1(() => sb.from("cards").select("word,due,at,data").eq("learner_id", uid).order("word"))); },
+    async saveCards(uid, rows) { part(await sb.rpc("save_cards", { cards_in: rows })); },
+    async setDaily(n) { part(await sb.rpc("set_daily_new", { n })); },
+    async report(r) { part(await sb.from("reports").insert(r)); },
+    async reports() { return part(await sb.from("reports").select("*").eq("done", false).order("created_at").limit(200)); },
+    async closeReport(id) { part(await sb.from("reports").update({ done: true }).eq("id", id)); },
     async saveNote(uid, body) { ok(await sb.from("teacher_notes").upsert({ learner_id: uid, body, updated_at: new Date().toISOString() })); },
   };
 }

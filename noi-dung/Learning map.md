@@ -12,6 +12,12 @@ Bản đồ lộ trình tiếng Anh từ A1 đến A2. Mở Graph view để th�
 - [[Stage 6]]: Listening và speaking
 - [[Stage 7]]: Tổng kết và chuyển tiếp A2
 
+## Từ vựng theo chủ đề
+- [[Me and my family]]: Bản thân và gia đình
+- [[Numbers, days and time]]: Số, ngày và giờ
+- [[Colours and shapes]]: Màu sắc và hình dạng
+- [[Clothes]]: Quần áo
+
 ## Lỗi hay gặp
 - [[Missing -s or -es]]: Thiếu -s, -es
 - [[Do and does]]: Nhầm do và does
@@ -25,3 +31,6 @@ Bản đồ lộ trình tiếng Anh từ A1 đến A2. Mở Graph view để th�
 - [[Comparative form]]: Sai dạng so sánh
 - [[Disconnected sentences]]: Câu rời rạc
 - [[Missed known words]]: Không nghe ra từ đã biết
+
+## Về ứng dụng
+- [[Nhật ký xây app]]
