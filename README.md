@@ -14,7 +14,7 @@ Làm một lần, theo đúng thứ tự.
 6. **Tạo hàm chấm bài.** Mở Edge Functions, chọn Deploy a new function, Via Editor. Đặt tên `cham-bai`, thay toàn bộ mã mẫu bằng `supabase/functions/cham-bai/index.ts` rồi bấm Deploy.
 7. **Duyệt người học.** Người học bấm Tạo tài khoản trên web. Admin đăng nhập, vào Tổng quan, nhập tên rồi bấm Duyệt.
 
-Đã cài từ trước thì chạy thêm `supabase/cap-nhat-3.sql` để bật thẻ từ và nút Báo lỗi.
+Đã cài từ trước thì chạy thêm hai tệp, theo thứ tự: `supabase/cap-nhat-3.sql` để bật thẻ từ và nút Báo lỗi, `supabase/cap-nhat-4.sql` để bật giao bài, lời nhắn, khóa tài khoản, sửa từ trên web và cài đặt.
 
 ## Đưa lên GitHub Pages
 

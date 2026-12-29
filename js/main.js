@@ -6,14 +6,15 @@ import * as cards from "./cards.js";
 import { icon } from "./icons.js";
 let me = null;
 const NAV = {
-  learner: [["#/", "Học", "hoc"], ["#/tu-vung", "Từ vựng", "tu"], ["#/on", "Ôn tập", "on"], ["#/da-lam", "Đã làm", "xong"], ["#/ho-so", "Hồ sơ", "nguoi"]],
-  admin: [["#/", "Tổng quan"], ["#/nguoi", "Người học"], ["#/cham", "Chấm bài"], ["#/noi-dung", "Nội dung"]],
+  learner: [["#/", "Học", "hoc"], ["#/tu-vung", "Từ vựng", "tu"], ["#/on", "Ôn tập", "on"], ["#/da-lam", "Đã làm", "xong"]],
+  admin: [["#/", "Tổng quan"], ["#/nguoi", "Người học"], ["#/giao", "Giao bài"], ["#/cham", "Chấm bài"], ["#/noi-dung", "Nội dung"], ["#/cai-dat", "Cài đặt"]],
 };
 async function boot() {
   show(h("p.soft", null, "Đang tải"));
   try {
     me = await store.profile();
-    if (!me) { nav(); return login(); }
+    if (!me) { nav(); login(); return store.signupOpen().then(open => { if (open !== signup) { signup = open; if (!me && document.querySelector(".login")) login(false, document.querySelector("#em")?.value); } }, () => {}); }
+    if (me.role === "locked") { nav(); return show(frame("Chưa vào học được", null, h("p", null, "Tài khoản này đang bị khóa. Tiến độ cũ vẫn được giữ. Nhắn admin nếu bạn cần mở lại."), h("button.main", { onclick: boot }, "Kiểm tra lại"), h("button.second", { onclick: out }, "Đăng xuất"))); }
     if (me.role === "pending") { nav(); return show(frame("Đang chờ admin duyệt", null, h("p", null, "Tài khoản của bạn đã có. Admin cho phép xong là bạn vào học được."), h("button.main", { onclick: boot }, "Kiểm tra lại"), h("button.second", { onclick: out }, "Đăng xuất"))); }
     await (me.role === "admin" ? admin : learner).start(me);
     nav(); route();
@@ -28,11 +29,14 @@ function nav() {
   document.body.classList.toggle("in", inside); document.body.classList.toggle("admin", inside && adm);
   if (!inside) return n.replaceChildren();
   const links = h("nav", { "aria-label": "Mục chính" }, NAV[me.role].map(([href, t, i]) => h("a", { href }, i && icon(i), h("span", null, t))));
-  if (adm) n.replaceChildren(h("div.top", null, h("b.logo", null, "Quản lý lớp"), h("a.me", { href: "#/ho-so", "aria-label": "Hồ sơ của bạn" }, learner.face(me))), links);
-  else n.replaceChildren(h("a.logo", { href: "#/" }, "Kịch bản tiếng Anh"), links);
+  // Ảnh đại diện và tên, bấm vào là mở hồ sơ. Laptop nằm ở đầu menu, điện thoại nằm ở ô cuối của thanh dưới.
+  const who = h("a.me", { href: "#/ho-so", "aria-label": `Hồ sơ của ${me.name || "bạn"}` }, learner.face(me), h("span", null, me.name || me.email));
+  if (adm) n.replaceChildren(h("div.top", null, h("b.logo", null, "Quản lý lớp"), who), links);
+  else n.replaceChildren(who, links, h("a.logo", { href: "#/" }, "Kịch bản tiếng Anh"));
 }
 // Khung đăng nhập: đầu tím, hai thẻ, phần trắng bên dưới liền với thẻ đang mở.
 const frame = (title, tabs, ...body) => h("section.login", null, h("div.head", null, h("b.logo", null, "Kịch bản tiếng Anh"), h("h1", null, title)), tabs && h("div.tabs", null, tabs), h("div.pane", null, body));
+let signup = true;
 function login(up = false, email = "") {
   if (isDemo) return show(frame("Dùng thử", null, h("p", null, "Bài làm ở đây chỉ lưu trên máy này, không vào tài khoản nào."),
     h("button.main", { onclick: async () => { await store.signInDemo("learner"); boot(); } }, "Vào vai người học"), h("button.second", { onclick: async () => { await store.signInDemo("admin"); boot(); } }, "Vào vai admin")));
@@ -55,7 +59,7 @@ function login(up = false, email = "") {
     } catch (x) { msg.textContent = x.message; b.disabled = false; }
   };
   const lost = h("button.link", { type: "button", onclick: () => lost.replaceWith(h("p.soft", { role: "status" }, "Nhắn admin đặt lại mật khẩu giúp bạn.")) }, "Quên mật khẩu?");
-  show(frame(up ? "Cùng bắt đầu nhé" : "Chào mừng bạn trở lại", [tab("Đăng nhập", false), tab("Tạo tài khoản", true)],
+  show(frame(up ? "Cùng bắt đầu nhé" : "Chào mừng bạn trở lại", [tab("Đăng nhập", false), signup && tab("Tạo tài khoản", true)],
     h("form", { onsubmit: submit }, up && nmBox, emBox, pwBox, up ? p2Box : lost, msg, b, up && h("p.soft", null, "Admin duyệt xong là bạn vào học được ngay."))));
 }
 function route() {
@@ -64,10 +68,10 @@ function route() {
   cards.leave();
   const [, a = "", b, c, d] = location.hash.split("/");
   document.body.classList.toggle("focus", a === "hoc" || a === "nop" || a === "lam-lai" || a === "the" || (a === "tu-vung" && !!c));
-  for (const l of document.querySelectorAll("#nav nav a")) l.toggleAttribute("aria-current", l.getAttribute("href") === "#/" + ({ loi: "on", xem: "da-lam", "lam-lai": "da-lam", hoc: "", nop: "", the: "tu-vung" }[a] ?? a));
+  for (const l of document.querySelectorAll("#nav nav a, #nav .me")) l.toggleAttribute("aria-current", l.getAttribute("href") === "#/" + ({ loi: "on", xem: "da-lam", "lam-lai": "da-lam", hoc: "", nop: "", the: "tu-vung" }[a] ?? a));
   document.querySelector("#nav nav [aria-current]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
   if (a === "ho-so") return learner.profile(me, () => { nav(); route(); }, out);
-  if (me.role === "admin") return a === "nguoi" && c ? admin.personWork(b, c) : a === "nguoi" ? (b ? admin.person(b) : admin.people()) : a === "noi-dung" ? admin.content() : a === "cham" ? admin.mark() : admin.home();
+  if (me.role === "admin") return a === "nguoi" && c ? admin.personWork(b, c) : a === "nguoi" ? (b ? admin.person(b) : admin.people()) : a === "giao" ? admin.assign() : a === "noi-dung" ? (b ? admin.topic(b, c) : admin.content()) : a === "cai-dat" ? admin.settings() : a === "cham" ? admin.mark() : admin.home();
   return a === "hoc" ? learner.lesson(b) : a === "lam-lai" ? learner.again(b) : a === "nop" ? learner.task(b) : a === "the" ? (b === "quen" ? cards.weakSession() : cards.daily()) : a === "tu-vung" ? (c ? cards.mode(b, c, d) : b ? cards.topic(b) : cards.vocab()) : a === "on" ? learner.review() : a === "loi" ? learner.errors() : a === "da-lam" ? learner.work(b) : a === "xem" ? learner.look(b) : learner.home();
 }
 // Menu luôn hiện, nên có thể bị bấm giữa chừng. Bản ghi âm chưa nộp thì hỏi lại rồi mới rời trang.
@@ -86,7 +90,7 @@ addEventListener("online", () => { if (me?.role === "learner") { flush(me.id); c
 // Mở lại trang trên máy khác: lấy tiến độ mới nhất, trừ khi đang giữa bài.
 document.addEventListener("visibilitychange", async () => {
   if (document.hidden || !me || !NAV[me.role]) return;
-  if (/^#\/(hoc|nop|lam-lai|nguoi|cham|noi-dung|ho-so|the)/.test(location.hash) || document.querySelector("form.q, .flash")) return;
+  if (/^#\/(hoc|nop|lam-lai|nguoi|cham|giao|noi-dung|cai-dat|ho-so|the)/.test(location.hash) || document.querySelector("form.q, .flash")) return;
   try { await (me.role === "admin" ? admin : learner).refresh(); route(); } catch {}
 });
 boot();

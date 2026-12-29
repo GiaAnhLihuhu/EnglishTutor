@@ -4,11 +4,12 @@ const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; 
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 export const local = { read, write, drop: k => { try { localStorage.removeItem(k); } catch {} } };
 
+export const SETTINGS = { signup_open: true, approve_first: true, ai_first: true, tell_results: true };
 function demo() {
   const P = [{ id: "demo-hv", email: "", name: "Người học thử", role: "learner" }, { id: "demo-ad", email: "", name: "Admin", role: "admin" }];
   return {
     async profile() { const p = P.find(p => p.id === read("demo.who")); return p ? { ...p, ...read("demo.me." + p.id, {}) } : null; },
-    async saveMe(p) { write("demo.me." + read("demo.who"), p); },
+    async saveMe(p) { const k = "demo.me." + read("demo.who"); write(k, { ...read(k, {}), ...p }); },
     async newPassword() { throw Error("Chế độ dùng thử không có mật khẩu."); },
     async signInDemo(role) { write("demo.who", role === "admin" ? "demo-ad" : "demo-hv"); },
     async signUp() { throw Error("Chế độ dùng thử không tạo tài khoản."); },
@@ -27,7 +28,20 @@ function demo() {
     async mark(id, patch) { write("demo.subs", read("demo.subs", []).map(s => s.id === id ? { ...s, ...patch } : s)); },
     async audioUrl(p) { return p; },
     async people() { return P.filter(p => p.role !== "admin").map(p => ({ ...p, ...read("demo.me." + p.id, {}) })); },
-    async setPerson() {},
+    async setPerson(id, patch) { const k = "demo.me." + id; write(k, { ...read(k, {}), ...patch }); },
+    async admins() { return P.filter(p => p.role === "admin"); },
+    async setPassword() { throw Error("Chế độ dùng thử không có mật khẩu."); },
+    async signupOpen() { return true; },
+    async settings() { return { ...SETTINGS, ...read("demo.settings", {}) }; },
+    async saveSettings(p) { write("demo.settings", { ...read("demo.settings", {}), ...p }); },
+    async assignments(uid) { return read("demo.given", []).filter(a => !uid || a.learner_id === uid); },
+    async addAssignments(rows) { write("demo.given", [...read("demo.given", []), ...rows.map(r => ({ id: crypto.randomUUID(), created_at: new Date().toISOString(), ref: "", prompt: "", due: null, ...r }))]); },
+    async dropAssignment(id) { write("demo.given", read("demo.given", []).filter(a => a.id !== id)); },
+    async notices() { return read("demo.notices", []); },
+    async addNotice(r) { write("demo.notices", [...read("demo.notices", []), { id: crypto.randomUUID(), created_at: new Date().toISOString(), learner_id: null, ...r }]); },
+    async dropNotice(id) { write("demo.notices", read("demo.notices", []).filter(a => a.id !== id)); },
+    async content() { return read("demo.content", []); },
+    async saveContent(rows) { const m = new Map(read("demo.content", []).map(r => [r.kind + r.id, r])); for (const r of rows) m.set(r.kind + r.id, r); write("demo.content", [...m.values()]); },
     async note(uid) { return read("demo.note." + uid, ""); },
     async saveNote(uid, body) { write("demo.note." + uid, body); },
     async cards(uid) { return Object.values(read("demo.cards." + uid, {})); },
@@ -39,17 +53,20 @@ function demo() {
   };
 }
 
-export const OFF = "Phần này chưa được bật. Nhờ admin chạy tệp cap-nhat-3.sql trong Supabase.";
+const need = n => `Phần này chưa được bật. Nhờ admin chạy tệp cap-nhat-${n}.sql trong Supabase.`;
+export const OFF = need(3);
 function remote() {
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   const ok = ({ data, error }) => { if (error) throw error; return data; };
   // Supabase trả tối đa 1000 dòng mỗi lần, nên đọc theo trang.
   const all = async make => { const out = []; for (let i = 0; ; i += 1000) { const d = ok(await make().range(i, i + 999)); out.push(...d); if (d.length < 1000) return out; } };
   // Bảng của bản cập nhật 3. Chưa chạy tệp SQL thì báo rõ, các phần khác vẫn chạy.
-  const part = ({ data, error }) => {
-    if (error) throw Object.assign(Error(["PGRST205", "PGRST202", "42P01", "42883"].includes(error.code) ? OFF : "Chưa lưu được. Kiểm tra mạng rồi thử lại."), { off: ["PGRST205", "PGRST202", "42P01", "42883"].includes(error.code) });
+  const MISSING = ["PGRST205", "PGRST202", "PGRST204", "42P01", "42883", "42703"];
+  const partOf = n => ({ data, error }) => {
+    if (error) { const off = MISSING.includes(error.code); throw Object.assign(Error(off ? need(n) : "Chưa lưu được. Kiểm tra mạng rồi thử lại."), { off }); }
     return data;
   };
+  const part = partOf(3), part4 = partOf(4);
   const all1 = async make => { const out = []; for (let i = 0; ; i += 1000) { const r = await make().range(i, i + 999); if (r.error) return r; out.push(...r.data); if (r.data.length < 1000) return { data: out }; } };
   return {
     async profile() {
@@ -106,7 +123,21 @@ function remote() {
     async mark(id, patch) { ok(await sb.from("submissions").update(patch).eq("id", id)); },
     async audioUrl(p) { return ok(await sb.storage.from("ghi-am").createSignedUrl(p, 3600)).signedUrl; },
     async people() { return (await all(() => sb.from("profiles").select("*").order("created_at").order("id"))).filter(p => p.role !== "admin"); },
-    async setPerson(id, patch) { ok(await sb.from("profiles").update(patch).eq("id", id)); },
+    // Khóa tài khoản và mở sẵn bài cần bản cập nhật 4. Mã 23514 là quyền "locked" chưa có trong bảng.
+    async setPerson(id, patch) { const r = await sb.from("profiles").update(patch).eq("id", id); part4(["23514", "42501"].includes(r.error?.code) ? { error: { code: "42P01" } } : r); },
+    async admins() { return ok(await sb.from("profiles").select("*").eq("role", "admin").order("created_at")); },
+    async setPassword(id, pw) { part4(await sb.rpc("admin_set_password", { target: id, new_password: pw })); },
+    async signupOpen() { return part4(await sb.rpc("signup_open")); },
+    async settings() { return { ...SETTINGS, ...part4(await sb.from("settings").select("signup_open,approve_first,ai_first,tell_results").maybeSingle()) }; },
+    async saveSettings(p) { part4(await sb.from("settings").update(p).eq("id", true)); },
+    async assignments(uid) { return part4(await all1(() => { const q = sb.from("assignments").select("*").order("created_at").order("id"); return uid ? q.eq("learner_id", uid) : q; })); },
+    async addAssignments(rows) { part4(await sb.from("assignments").insert(rows)); },
+    async dropAssignment(id) { part4(await sb.from("assignments").delete().eq("id", id)); },
+    async notices() { return part4(await sb.from("notices").select("*").order("created_at", { ascending: false }).limit(50)); },
+    async addNotice(r) { part4(await sb.from("notices").insert(r)); },
+    async dropNotice(id) { part4(await sb.from("notices").delete().eq("id", id)); },
+    async content() { return part4(await all1(() => sb.from("content_edits").select("kind,id,data").order("kind").order("id"))); },
+    async saveContent(rows) { part4(await sb.from("content_edits").upsert(rows, { onConflict: "kind,id" })); },
     async note(uid) { return ok(await sb.from("teacher_notes").select("body").eq("learner_id", uid).maybeSingle())?.body || ""; },
     async cards(uid) { return part(await all1(() => sb.from("cards").select("word,due,at,data").eq("learner_id", uid).order("word"))); },
     async saveCards(uid, rows) { part(await sb.rpc("save_cards", { cards_in: rows })); },

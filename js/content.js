@@ -24,7 +24,30 @@ export async function loadAll() {
 const table = s => s.trim().split("\n").slice(2).map(l => l.split("|").slice(1, -1).map(c => c.trim()))
   .filter(r => r.length === 6).map(([word, ipa, type, vi, chunk, eg]) => ({ word, ipa, type, vi, chunk, eg }));
 // Chủ đề từ vựng. Người học chỉ thấy chủ đề đã đánh dấu duyet trong ghi chú; admin và chế độ dùng thử thấy hết.
-export async function loadTopics() {
+// edits là phần admin sửa trên web, đè lên ghi chú: mở hoặc đóng chủ đề, sửa, thêm, ẩn từ.
+const extra = new Map();
+export async function loadTopics(edits = []) {
+  const base = await fileTopics(), T = new Map(base.map(t => [t.id, { ...t, groups: t.groups.map(g => ({ ...g, words: [...g.words] })) }]));
+  for (const { kind, id, data } of edits) if (kind === "topic") {
+    if (!T.has(id) && data.title) { T.set(id, { id, title: data.title, custom: true, ready: false, groups: [{ id: 0, title: data.title, words: [] }] }); extra.set("tu-" + id, data.title); }
+    if (T.has(id) && typeof data.open === "boolean") T.get(id).ready = data.open;
+  }
+  for (const { kind, data: w } of edits) {
+    const t = kind === "word" && T.get(w.topic); if (!t) continue;
+    const g = t.groups.find(g => g.words.some(x => x.key === w.key)), i = g?.words.findIndex(x => x.key === w.key), row = { ...w, chunk: w.chunk || w.word, edited: true };
+    if (g) g.words[i] = { ...g.words[i], ...row, group: g.id };
+    else {
+      let last = t.groups.at(-1); if (!t.custom && last.title !== "Từ thêm") t.groups.push(last = { id: t.groups.length, title: "Từ thêm", words: [] });
+      last.words.push({ ...row, group: last.id });
+    }
+  }
+  return [...T.values()].map(t => ({ ...t, words: t.groups.flatMap(g => g.words) }));
+}
+// Bỏ các từ đã ẩn, dùng cho phía người học.
+export const visible = t => { const groups = t.groups.map(g => ({ ...g, words: g.words.filter(w => !w.hidden) })).filter(g => g.words.length).map((g, id) => ({ ...g, id })); return { ...t, groups, words: groups.flatMap(g => g.words) }; };
+let files;
+const fileTopics = () => files ||= readTopics().catch(e => { files = null; throw e; });
+async function readTopics() {
   const ix = await loadIndex();
   return Promise.all((ix.topics || []).map(async m => {
     const [, fm, body] = (await (await get(BASE + "tu-vung/" + encodeURIComponent(m.file))).text()).match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/);
@@ -75,6 +98,7 @@ const TAG = { "tu-loai": "Từ loại", "trat-tu-tu": "Trật tự từ", "chu-n
 export function skillInfo(k) {
   const L = index.lessons.find(l => l.skill === k || "tu-" + l.id === k), T = !L && index.topics?.find(t => "tu-" + t.id === k);
   if (T) return { name: "Từ vựng: " + T.title, tag: "Từ vựng", lesson: null };
+  if (extra.has(k)) return { name: "Từ vựng: " + extra.get(k), tag: "Từ vựng", lesson: null };
   if (!L) return { name: k, tag: "Khác", lesson: null };
   const v = k !== L.skill;
   return { name: v ? "Từ vựng: " + L.title : L.title, tag: v ? "Từ vựng" : TAG[k] || "Ngữ pháp", lesson: L };

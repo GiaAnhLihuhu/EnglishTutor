@@ -64,6 +64,7 @@ const line = p => [p.due.length && `${p.due.length} thẻ cần ôn`, p.fresh.le
 const offNote = () => off && h("p.hint", null, OFF + " Trong lúc chờ, thẻ chỉ lưu trên máy này.");
 
 export const list = () => [...rows.values()].filter(r => words.has(r.word));
+export const learned = t => t.words.filter(w => rows.has(w.key)).length;
 export const tallyAll = () => { const c = { known: 0, learning: 0 }; list().forEach(r => c[stateOf(r)]++); return c; };
 // Việc thẻ từ của hôm nay cho trang học. Ôn hết rồi thì hiện dấu đã xong.
 export function today(item) {

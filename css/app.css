@@ -65,7 +65,11 @@ html{scroll-padding-block:1rem 6.5rem}
 .admin.in #nav{position:sticky;inset:-4.65rem 0 auto;background:var(--p);border-radius:0;box-shadow:none;padding:0}
 .admin #nav .logo{display:block;font-size:1.6rem}
 #nav .top{display:flex;justify-content:space-between;align-items:center;max-width:76rem;height:calc(4.65rem + env(safe-area-inset-top));margin:auto;padding:calc(1rem + env(safe-area-inset-top)) 1.25rem .9rem}
-.me{border-radius:50%;text-decoration:none}
+.me{display:grid;justify-items:center;text-decoration:none;font-weight:600;min-width:0}.me span:last-child{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.in:not(.admin) #nav{display:flex}.in:not(.admin) #nav nav{flex:4;min-width:0}
+.in:not(.admin) #nav .me{order:1;flex:1;align-content:center;gap:1px;padding:7px 2px;color:var(--soft);font-size:.78rem}.in:not(.admin) #nav .me .face{width:2rem;height:2rem;font-size:1rem}
+#nav .me[aria-current] .face{outline:3px solid var(--p);outline-offset:1px}
+.admin #nav .me{display:flex;align-items:center;gap:.6rem;max-width:55%;color:#fff;font:700 1.05rem var(--head)}.admin #nav .me[aria-current] .face{outline-color:#fff}
 .admin #nav nav,.tabs{display:flex;align-items:flex-end;gap:.5rem;overflow-x:auto;scrollbar-width:none;padding:4px 1.25rem 0}
 .admin #nav nav{max-width:76rem;margin:auto}
 .admin #nav nav a,.tabs button{flex:none;display:flex;align-items:center;height:46px;padding:0 18px;border:0;border-radius:18px 18px 0 0;background:#cdbae3;color:var(--deep);font:700 1.05rem var(--head)}
@@ -214,6 +218,15 @@ fieldset{border:0;display:grid;gap:.5rem;min-width:0}legend{padding:0;margin-bot
 .tip{text-align:center}@media(hover:hover) and (pointer:fine){.tip{display:none}}
 .report,.reportform{width:100%}.reportform{display:grid;gap:.6rem;justify-items:start;padding-top:.5rem}.reportform>*{width:100%}
 
+/* Biểu mẫu admin */
+.form{display:grid;grid-template-columns:minmax(0,1fr);gap:.8rem;justify-items:start;align-content:start}.form>*{width:100%}.form>button{width:auto}.rows+.form{padding-top:1rem;border-top:2px solid var(--bg)}
+.lab{display:grid;gap:.35rem;font-weight:600;color:var(--deep)}.lab .in,.lab select{font-weight:400;color:var(--ink);width:100%}.nowrap{flex-wrap:nowrap}.nowrap .in{min-width:0}
+.plain>summary{min-height:2.75rem;display:flex;align-items:center;color:var(--p);font-weight:600;text-decoration:underline;text-underline-offset:.2em}
+.sw{align-items:flex-start;gap:.9rem;padding:.6rem 0}.sw>span{display:grid}.sw input{appearance:none;width:3.25rem;height:1.9rem;border-radius:99px;background:#a893c4;position:relative;cursor:pointer;transition:background .15s}.sw input::after{content:"";position:absolute;inset:.2rem auto .2rem .2rem;width:1.5rem;border-radius:50%;background:#fff;transition:transform .15s var(--ease)}.sw input:checked{background:var(--p)}.sw input:checked::after{transform:translateX(1.35rem)}.sw input:disabled{opacity:.5}
+.filter{display:flex;flex-wrap:wrap;gap:.75rem}.filter .seg{flex:1 1 18rem}.seg button{border:0;background:none;padding:.6rem;border-radius:12px;color:var(--deep);font:700 1.05rem var(--head)}.seg [aria-pressed=true]{background:var(--sheet)}.filter select{flex:1 1 9rem;min-width:0}
+.panel.note{background:var(--o);border-color:var(--y)!important}.code{font-size:1.25rem;letter-spacing:.06em;user-select:all}
+.given .dot{background:var(--y);color:var(--deep)}
+
 /* Bảng và số liệu cho admin */
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.95rem}
 th{text-align:left;font-weight:600;color:var(--soft);white-space:nowrap}th,td{padding:.7rem .9rem .7rem 0;border-bottom:2px solid var(--bg);vertical-align:middle}.scroll td:first-child{min-width:9rem}.scroll td:nth-child(2){min-width:8.5rem}
@@ -232,7 +245,10 @@ dialog{border:0;color:inherit;width:min(26rem,calc(100vw - 2rem))}dialog[open]{d
 @media(min-width:56rem){
  .in:not(.admin){display:grid;grid-template-columns:15rem minmax(0,1fr);align-items:start}
  .in:not(.admin) #nav{position:sticky;inset:0 auto auto 0;background:var(--p);border-radius:0;box-shadow:none;padding:1.75rem .9rem;height:100dvh;overflow-y:auto}
- .in:not(.admin) #nav .logo{display:block;padding:0 .6rem 1.1rem}
+ .in:not(.admin) #nav{flex-direction:column;gap:1.25rem}.in:not(.admin) #nav nav{flex:none}
+ .in:not(.admin) #nav .logo{display:block;margin-top:auto;padding:0 .6rem;font-size:1.05rem;color:var(--lilac)}
+ .in:not(.admin) #nav .me{order:0;flex:none;display:flex;justify-content:flex-start;align-items:center;gap:.75rem;padding:.6rem .7rem;border-radius:var(--r);color:#fff;font:700 1.2rem var(--head)}.in:not(.admin) #nav .me .face{width:2.75rem;height:2.75rem;font-size:1.3rem}.in:not(.admin) #nav .me[aria-current]{background:var(--y);color:var(--deep)}#nav .me[aria-current] .face{outline:0}.in:not(.admin) #nav .me[aria-current] .face{background:#fff!important}
+ @media(hover:hover){.in:not(.admin) #nav .me:not([aria-current]):hover,.in:not(.admin) #nav nav a:not([aria-current]):hover{background:#75499f}}
  .in:not(.admin) #nav nav{display:grid;gap:.4rem}
  .in:not(.admin) #nav nav a{display:flex;align-items:center;gap:.75rem;min-height:3rem;padding:0 .9rem;border-radius:var(--r);color:#fff;font:700 1.05rem var(--head)}
  .in:not(.admin) #nav .ico{padding:0}.in:not(.admin) #nav nav a[aria-current],.in:not(.admin) #nav a[aria-current] .ico{background:var(--y);color:var(--deep)}

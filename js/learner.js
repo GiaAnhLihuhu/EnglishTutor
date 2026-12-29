@@ -1,7 +1,7 @@
 import { h, show, pct, when, toast, say, speaker, lessonHtml, peek } from "./ui.js";
-import { store, isDemo, queue, flush, waiting, local } from "./store.js";
+import { store, isDemo, SETTINGS, queue, flush, waiting, local } from "./store.js";
 import { replay, verdict, buildReview, dueSkills, pick, shuffle, STATUS, NEED } from "./engine.js";
-import { loadIndex, loadAll, loadTopics, vocabItems, poolMaker, findItem, skillInfo } from "./content.js";
+import { loadIndex, loadAll, loadTopics, visible, vocabItems, poolMaker, findItem, skillInfo } from "./content.js";
 import { question } from "./question.js";
 import { recorder } from "./recorder.js";
 import * as cards from "./cards.js";
@@ -10,20 +10,24 @@ import { DAILY } from "./deck.js";
 import { icon, dot } from "./icons.js";
 import { streak, week, badges } from "./badges.js";
 
-let me, ix, all, pool, events = [], subs = [], st;
+let me, ix, all, pool, events = [], subs = [], st, conf = SETTINGS, notes = [], tops = [];
 export async function start(profile) {
   me = profile;
   [ix, all] = await Promise.all([loadIndex(), loadAll()]);
   pool = poolMaker(all);
   reportAs(me.id);
   // Chưa tải được chủ đề thì bài học vẫn mở bình thường.
-  const tops = await loadTopics().catch(e => (console.warn(e), []));
-  cards.setup(me, all, tops.filter(t => t.ready || isDemo), { log: d => { log(d); calc(); flush(me.id); }, done: () => Object.keys(st?.lessons || {}) });
+  // Phần admin sửa trên web cũng vậy: chưa chạy bản cập nhật 4 thì dùng nguyên ghi chú.
+  const edits = await store.content().catch(() => []);
+  tops = (await loadTopics(edits).catch(e => (console.warn(e), []))).filter(t => t.ready || isDemo).map(visible).filter(t => t.words.length);
+  cards.setup(me, all, tops, { log: d => { log(d); calc(); flush(me.id); }, done: () => Object.keys(st?.lessons || {}) });
   await refresh();
 }
 export async function refresh() {
   await flush(me.id);
   const [e, s] = await Promise.all([store.events(me.id), store.subs(me.id), cards.refresh()]);
+  const [c, g, n] = await Promise.all([store.settings().catch(() => SETTINGS), store.assignments(me.id).catch(() => []), store.notices().catch(() => [])]);
+  conf = c; setGiven(g); notes = n.filter(x => !x.learner_id || x.learner_id === me.id);
   const have = new Set(e.map(x => x.id));
   events = [...e, ...waiting(me.id).filter(x => !have.has(x.id))]; subs = s; calc();
 }
@@ -33,7 +37,27 @@ const save = async () => { if (!await flush(me.id)) toast("Chưa có mạng. Bà
 const sessKey = id => `dang-hoc.${me.id}.${id}`;
 const nextLesson = () => ix.lessons.find(l => !st.lessons[l.id]);
 const lastSub = id => subs.filter(s => s.lesson === id).at(-1);
-const unlocked = l => { const i = ix.lessons.indexOf(l); return i === 0 || !!st.lessons[l.id] || !!st.lessons[ix.lessons[i - 1].id]; };
+const unlocked = l => { const i = ix.lessons.indexOf(l); return i === 0 || !!st.lessons[l.id] || !!st.lessons[ix.lessons[i - 1].id] || !!me.open_lessons?.includes(l.id) || given.some(a => a.kind === "lesson" && a.ref === l.id); };
+// ---- Bài admin giao. Bài viết và nói được nộp với mã "giao:" cộng mã bài giao.
+let given = [];
+export const setGiven = list => given = list;
+const G = "giao:";
+const givenOf = id => id?.startsWith(G) ? given.find(a => G + a.id === id) : null;
+export const titleOf = id => { const a = givenOf(id); return a ? (a.kind === "speak" ? "Bài nói được giao" : "Bài viết được giao") : id?.startsWith(G) ? "Bài được giao" : ix?.lessons.find(l => l.id === id)?.title || id; };
+const givenTask = a => ({ id: G + a.id, kind: "giao", title: titleOf(G + a.id), cards: [], words: [], task: { kind: a.kind, q: a.prompt, need: ["Làm đúng đề bài", a.kind === "speak" ? "Nói rõ từng câu" : "Câu nào cũng có chủ ngữ và động từ"] } });
+// Trạng thái của một bài giao: { done, meta, href, act, title }.
+export function givenState(a, { st, subs, count }) {
+  if (a.kind === "write" || a.kind === "speak") {
+    const s = subs.filter(s => s.lesson === G + a.id).at(-1), redo = s && verdict(s) === "redo";
+    return { title: a.prompt, done: !!s && !redo, sent: s, meta: redo ? "Có góp ý, muốn thì sửa lại" : s ? SUB[verdict(s)] : a.kind === "speak" ? "Bài nói" : "Bài viết", href: "#/nop/" + G + a.id, act: redo ? "Sửa lại" : a.kind === "speak" ? "Ghi âm" : "Viết", pic: a.kind === "speak" ? "mic" : "but" };
+  }
+  if (a.kind === "lesson") { const d = st.lessons[a.ref]; return { title: titleOf(a.ref), done: !!d && d.at > a.created_at, meta: "Bài học", href: "#/hoc/" + a.ref, act: "Học", pic: "hoc" }; }
+  const c = count(a.ref); return c && { title: "Từ vựng: " + c.title, done: c.have >= c.all, meta: `${c.have}/${c.all} từ`, href: "#/tu-vung/" + a.ref, act: "Học", pic: "tu" };
+}
+export const dueText = due => { if (!due) return ""; const d = new Date(due + "T00:00"), n = Math.round((d - new Date(new Date().toDateString())) / 864e5); return n < 0 ? `quá hạn ${-n} ngày` : n === 0 ? "hạn hôm nay" : n === 1 ? "hạn ngày mai" : `hạn ${d.getDate()}/${d.getMonth() + 1}`; };
+const topicCount = id => { const t = tops.find(t => t.id === id); return t && { title: t.title, have: cards.learned(t), all: t.words.length }; };
+const seenKey = () => "da-xem." + me.id;
+const results = () => conf.tell_results ? subs.filter(s => s.status !== "pending" && s.reviewed_at > (local.read(seenKey(), {}).marks || "")) : [];
 const owed = () => ix.lessons.filter(l => st.lessons[l.id] || st.tests[l.id]).filter(l => { const s = lastSub(l.id); return !s || verdict(s) === "redo"; }).sort((a, b) => !!lastSub(b.id) - !!lastSub(a.id));
 
 // Hình đại diện là chữ cái đầu của tên trên một màu nền tự chọn.
@@ -43,7 +67,7 @@ export const face = p => h("span.face", { class: "face " + (COLORS[p.avatar] ? p
 const fire = n => h("span.fire", null, icon("lua"), n);
 const btn = (href, text, cls = "main") => h("a." + cls, { href }, text);
 const rowItem = (title, meta, action, state = "", pic) => h("li", { class: state }, pic && dot(pic), h("div", null, h("b", null, title), meta && h("span", null, meta)), action);
-const shown = o => { const l = ix.lessons.find(x => x.id === o.lesson); return l ? l.title : "Ôn tập"; };
+const shown = o => o.lesson === "on" ? "Ôn tập" : titleOf(o.lesson);
 // Bài dở có thể nằm trên máy này hoặc trong nhật ký từ máy khác. Lấy bản đi xa hơn.
 function resumeOf(id) {
   const here = local.read(sessKey(id)), log = st.open.find(o => o.lesson === id);
@@ -63,12 +87,18 @@ export function home() {
   const cur = n && open.find(o => o.lesson === n.id);
   const others = open.filter(o => o !== cur);
   const doneN = Object.keys(st.lessons).length;
-  const tasks = [...cards.today(rowItem),
+  const mine = given.map(a => [a, givenState(a, { st, subs, count: topicCount })]).filter(([, s]) => s && !s.done).sort(([a], [b]) => (a.due || "9") < (b.due || "9") ? -1 : 1);
+  const fresh = results(), seen = local.read(seenKey(), {}), note = notes.filter(x => !(seen.notes || []).includes(x.id)).sort((a, b) => a.created_at < b.created_at ? 1 : -1);
+  const tasks = [
+    fresh.length > 0 && rowItem("Admin đã chấm bài", fresh.length > 1 ? `${fresh.length} bài có kết quả mới` : titleOf(fresh[0].lesson), btn("#/da-lam/nop", "Xem", "second"), "", "xong"),
+    ...mine.map(([a, s]) => rowItem(s.title, ["Admin giao", dueText(a.due), s.meta.toLowerCase()].filter(Boolean).join(", "), btn(s.href, s.act, "second"), "given", s.pic)),
+    ...cards.today(rowItem),
     ...others.map(o => rowItem(shown(o), `Đã làm ${o.pos}/${o.steps.length} bước`, btn(goResume(o.lesson), "Làm tiếp", "second"), "", "hoc")),
-    ...todo.slice(0, 3).map(l => { const r = lastSub(l.id), T = all.get(l.id).task, say = T.kind === "speak"; return rowItem(l.title, r ? "Có góp ý, muốn thì sửa lại" : say ? "Chưa nộp bài nói" : "Chưa nộp bài viết", btn("#/nop/" + l.id, r ? "Sửa lại" : say ? "Ghi âm" : "Viết", "second"), "", say ? "mic" : "but"); })];
+    ...todo.slice(0, 3).map(l => { const r = lastSub(l.id), T = all.get(l.id).task, say = T.kind === "speak"; return rowItem(l.title, r ? "Có góp ý, muốn thì sửa lại" : say ? "Chưa nộp bài nói" : "Chưa nộp bài viết", btn("#/nop/" + l.id, r ? "Sửa lại" : say ? "Ghi âm" : "Viết", "second"), "", say ? "mic" : "but"); })].filter(Boolean);
   show(
-    h("section.banner.hero", null, face(me), h("div", null, h("h1", null, `Chào ${me.name || "bạn"}`), h("p", null, doneN ? `Bạn đã xong ${doneN} trên ${ix.lessons.length} bài` : "Cùng bắt đầu bài đầu tiên nhé")), run > 0 && h("span", { role: "img", "aria-label": `${run} ngày liên tiếp` }, fire(run))),
+    h("section.banner.hero", null, h("div", null, h("h1", null, `Chào ${me.name || "bạn"}`), h("p", null, doneN ? `Bạn đã xong ${doneN} trên ${ix.lessons.length} bài` : "Cùng bắt đầu bài đầu tiên nhé")), run > 0 && h("span", { role: "img", "aria-label": `${run} ngày liên tiếp` }, fire(run))),
     h("div.cols.trio", null, h("div", null,
+      note.length > 0 && h("section.panel.note", null, h("h2", null, "Lời nhắn từ admin"), note.slice(0, 3).map(x => h("p", null, x.body)), h("button.second", { type: "button", onclick: () => { local.write(seenKey(), { ...local.read(seenKey(), {}), notes: notes.map(x => x.id) }); home(); } }, "Đã đọc")),
       n ? h("section.panel.now", null, h("div.line", null, h("div", null, h("p.soft", null, `${cur ? "Đang làm dở" : "Bài tiếp theo"}, module ${n.module}`), h("h2", null, n.title)), dot(n.kind === "test" ? "xong" : "hoc")),
         cur ? h("div.prog", null, h("progress", { max: cur.steps.length, value: cur.pos, "aria-label": `Đã làm ${cur.pos} trên ${cur.steps.length} bước` }), h("b", null, `${cur.pos}/${cur.steps.length}`)) : h("p", null, n.kind === "test" ? "Được bao nhiêu điểm cũng học tiếp được." : due ? "Ôn vài câu bài cũ rồi học bài mới." : "Học mới, luyện tập, rồi tự nói hoặc viết."),
         btn("#/hoc/" + n.id, cur ? "Làm tiếp" : n.kind === "test" ? "Làm bài kiểm tra" : "Bắt đầu học"))
@@ -100,6 +130,7 @@ function stage(s) {
 export function work(tab) {
   const seen = ix.lessons.filter(l => st.lessons[l.id] || st.tests[l.id]).reverse();
   const tabs = h("div.seg", null, h("a", { href: "#/da-lam", "aria-current": !tab }, "Bài học"), h("a", { href: "#/da-lam/nop", "aria-current": !!tab }, `Bài nộp (${subs.length})`));
+  if (tab && subs.length) local.write(seenKey(), { ...local.read(seenKey(), {}), marks: subs.map(s => s.reviewed_at || "").sort().at(-1) });
   if (tab) return show(h("h1", null, "Bài đã làm"), tabs, subs.length ? h("div.cards", null, [...subs].reverse().map(s => subCard(s, fixBtn(s)))) : h("p", null, "Chưa có bài nộp. Cuối mỗi bài học có một bài nói hoặc viết."));
   show(h("h1", null, "Bài đã làm"), tabs, seen.length ? h("ul.rows.panel", null, seen.map(l => {
     const d = st.lessons[l.id], t = st.tests[l.id], s = lastSub(l.id);
@@ -297,24 +328,24 @@ async function askAi(s) {
 }
 const SUB = { pending: "Chờ chấm", pass: "Đạt", redo: "Nên sửa lại" };
 export function subCard(s, extra) {
-  const box = h("article.sub", null, h("div.line", null, h("b", null, all?.get(s.lesson)?.title || ix?.lessons.find(l => l.id === s.lesson)?.title || s.lesson), h("span.st", { class: "st " + verdict(s) }, asking.has(s.id) ? "Gemini đang chấm" : SUB[verdict(s)])),
+  const box = h("article.sub", null, h("div.line", null, h("b", null, titleOf(s.lesson)), h("span.st", { class: "st " + verdict(s) }, asking.has(s.id) ? "Gemini đang chấm" : SUB[verdict(s)])),
     h("p.soft", null, `${when(s.created_at)}. ${s.prompt}`), s.body && h("p.en.bodytext", null, s.body));
   if (s.audio_path) { const b = h("button.quiet", { type: "button", onclick: async () => { try { b.replaceWith(h("audio", { controls: true, src: await store.audioUrl(s.audio_path) })); } catch { toast("Chưa mở được bản ghi âm. Thử lại sau."); } } }, "Mở bản ghi âm"); box.append(b); }
   const by = (who, status, note, errs) => box.append(h("section.by", null, h("div.line", null, h("h3", null, who), h("span.st", { class: "st " + status }, SUB[status])), note && h("p", null, note), errs?.length > 0 && errorList(errs)));
   if (s.status !== "pending") by("Admin chấm", s.status, s.note, s.errors);
   if (["pass", "redo"].includes(s.ai_status)) by("Gemini chấm", s.ai_status, s.ai_note, s.ai_errors);
-  else if (!isDemo && !asking.has(s.id) && s.status === "pending") box.append(h("div.row", null, h("span.soft", null, failed.get(s.id) || "Gemini chưa chấm bài này."), h("button.quiet", { type: "button", onclick: () => askAi(s) }, "Nhờ Gemini chấm")));
+  else if (!isDemo && (conf.ai_first || !me) && !asking.has(s.id) && s.status === "pending") box.append(h("div.row", null, h("span.soft", null, failed.get(s.id) || "Gemini chưa chấm bài này."), h("button.quiet", { type: "button", onclick: () => askAi(s) }, "Nhờ Gemini chấm")));
   if (extra) box.append(extra);
   return box;
 }
 
 // Bài nộp gần nhất của một bài học, nếu có góp ý, mở thẳng chỗ sửa lại.
-const fixBtn = s => verdict(s) === "redo" && lastSub(s.lesson) === s && btn("#/nop/" + s.lesson, s.kind === "speak" ? "Ghi âm lại bài này" : "Sửa lại bài này");
+const fixBtn = s => verdict(s) === "redo" && lastSub(s.lesson) === s && (!s.lesson.startsWith(G) || givenOf(s.lesson)) && btn("#/nop/" + s.lesson, s.kind === "speak" ? "Ghi âm lại bài này" : "Sửa lại bài này");
 let field;
 // Bản ghi âm chưa nộp chỉ nằm trên trang này. Bài viết thì đã có bản nháp tự lưu.
 export const unsaved = () => !!field?.dirty?.();
 export function task(id) {
-  const L = all.get(id); if (!L?.task || !(st.lessons[id] || st.tests[id])) return location.hash = "#/";
+  const a = givenOf(id), L = a ? givenTask(a) : all.get(id); if (!L?.task || !(a || st.lessons[id] || st.tests[id])) return location.hash = "#/";
   const T = L.task, prev = lastSub(id), key = `nhap.${me.id}.${id}`;
   const checks = T.need.map(n => h("label.check", null, h("input", { type: "checkbox" }), n));
   const msg = h("p.hint", { role: "status" });
@@ -335,10 +366,11 @@ export function task(id) {
       if (T.kind === "write" && checks.some(c => !c.firstChild.checked)) return msg.textContent = "Tự soát từng ý bên trên rồi đánh dấu trước khi nộp.";
       send.disabled = true; send.textContent = "Đang nộp"; field.busy?.(true);
       try {
-        const skills = L.kind === "test" ? L.tests : [L.skill];
+        const skills = a ? [] : L.kind === "test" ? L.tests : [L.skill];
         const sub = await store.addSub({ id: crypto.randomUUID(), learner_id: me.id, lesson: id, kind: T.kind, prompt: T.q, criteria: T.need, skills, body: "", ...v }, blob);
-        subs.push(sub); local.drop(key); calc(); field.saved?.(); toast("Đã nộp bài."); askAi(sub); if (location.hash === "#/nop/" + id) location.hash = "#/da-lam/nop";
+        subs.push(sub); local.drop(key); calc(); field.saved?.(); toast("Đã nộp bài."); if (conf.ai_first) askAi(sub); if (location.hash === "#/nop/" + id) location.hash = "#/da-lam/nop";
       } catch (err) { console.warn(err); send.disabled = false; send.textContent = "Nộp bài"; field.busy?.(false); msg.textContent = "Chưa nộp được. Kiểm tra mạng rồi bấm Nộp bài lần nữa."; }
-    } }, T.kind === "speak" && h("div", null, h("b", null, "Nhớ có đủ các ý này"), h("ul", null, T.need.map(n => h("li", null, n)))), field.el, T.kind === "write" && h("fieldset", null, h("legend", null, "Tự soát trước khi nộp"), checks), !isDemo && h("p.soft", null, "Bài nộp được gửi cho Google Gemini để chấm. Đừng ghi địa chỉ, số điện thoại hay thông tin riêng tư."), msg, field.actions ? field.actions(send) : send));
+    } }, T.kind === "speak" && h("div", null, h("b", null, "Nhớ có đủ các ý này"), h("ul", null, T.need.map(n => h("li", null, n)))), field.el, T.kind === "write" && h("fieldset", null, h("legend", null, "Tự soát trước khi nộp"), checks), !isDemo && conf.ai_first && h("p.soft", null, "Bài nộp được gửi cho Google Gemini để chấm. Đừng ghi địa chỉ, số điện thoại hay thông tin riêng tư."), msg, field.actions ? field.actions(send) : send));
 }
+export const shareConf = c => conf = c;
 export async function initShared() { ix = await loadIndex(); all = await loadAll(); return { ix, all }; }

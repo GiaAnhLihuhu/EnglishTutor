@@ -2,6 +2,24 @@
 
 Ghi lại đã làm gì với ứng dụng và vì sao, mới nhất nằm trên. Trở về [[Learning map]]. Ghi chú này nằm trong kho công khai, nên không ghi chuyện riêng của người học ở đây.
 
+## 29/12/2026: Đợt 2, chức năng admin
+
+**Đã làm**
+- Người học: từ chối tài khoản, khóa và mở khóa, đổi tên và số từ mỗi ngày, mở sẵn bài, nhắn và nhắc học, đặt mật khẩu tạm, tải bảng CSV.
+- Giao bài: viết, nói, học một bài hoặc một chủ đề, có hạn. Người học thấy trong mục Hôm nay.
+- Chấm bài: lọc theo người và loại bài, xem bài đã chấm, chấm lại.
+- Nội dung: duyệt hoặc đóng chủ đề, sửa, ẩn và thêm từ, thêm chủ đề, sửa thẳng từ bị báo lỗi.
+- Cài đặt: cho tự tạo tài khoản, bước duyệt, Gemini chấm trước, báo kết quả, thêm admin, tải bản sao lưu, tải tiến độ thành tệp cho Obsidian.
+- Menu bỏ mục Hồ sơ. Ảnh đại diện và tên nằm ở đầu menu, bấm vào là mở hồ sơ.
+
+**Cần làm để bật**
+- Chạy `cap-nhat-4.sql` trong Supabase. Chưa chạy thì web vẫn dùng được, chỉ các phần mới báo là chưa bật.
+
+**Quyết định**
+- Quên mật khẩu thì admin đặt mật khẩu tạm. Thư của Supabase bản mặc định chỉ gửi tới thành viên dự án.
+- Từ sửa trên web nằm trong Supabase và được ưu tiên hơn ghi chú, nên ghi chú trong Obsidian không tự đổi theo.
+- Tệp tiến độ có thông tin riêng, cất trong `rieng-tu`.
+
 ## 29/12/2026: Chỉnh bố cục và ô mật khẩu
 
 **Đã làm**
