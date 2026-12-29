@@ -13,6 +13,22 @@ export function h(tag, props, ...kids) {
   el.append(...kids.flat(9).filter(x => x != null && x !== false));
   return el;
 }
+// Ô mật khẩu có nút con mắt để xem mình đang gõ gì. Chuyển ô về dạng ẩn lại khi gửi.
+export function peek(input) {
+  const set = on => { input.type = on ? "text" : "password"; b.innerHTML = svg(on ? "mat-an" : "mat"); b.setAttribute("aria-label", on ? "Ẩn mật khẩu" : "Hiện mật khẩu"); };
+  const b = h("button.eye", { type: "button", onpointerdown: e => e.preventDefault(), onclick: () => { const on = input.type === "password", at = input.selectionStart; set(on); if (document.activeElement === input) input.setSelectionRange(at, at); } });
+  input.autocapitalize = "none"; input.spellcheck = false; input.setAttribute("autocorrect", "off");
+  set(false); setTimeout(() => input.form?.addEventListener("submit", () => set(false), true));
+  return h("div.pw", null, input, b);
+}
+// Hỏi trước khi rời trang mà bài đang làm chưa được lưu.
+export function ask(title, text, stay, go) {
+  return new Promise(done => {
+    const d = h("dialog.panel", { "aria-labelledby": "dt", onclose: () => { d.remove(); done(d.returnValue === "go"); } }, h("h2", { id: "dt" }, title), h("p", null, text),
+      h("div.row", null, h("button.main", { type: "button", onclick: () => d.close("stay") }, stay), h("button.second", { type: "button", onclick: () => d.close("go") }, go)));
+    document.body.append(d); d.showModal();
+  });
+}
 export const $ = s => document.querySelector(s);
 export function show(...kids) { const m = $("#app"); m.replaceChildren(...kids.flat(9).filter(Boolean)); window.scrollTo(0, 0); }
 export const pct = x => x == null ? "–" : Math.round(x * 100) + "%";

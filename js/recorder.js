@@ -6,7 +6,7 @@ const MAX = 60, MIN = 1; // giây
 export function recorder() {
   const keys = matchMedia("(hover: hover)").matches;
   const guide = keys ? "Giữ phím cách để nói, thả ra là dừng. Bạn cũng có thể bấm nút." : "Bấm một lần để nói, bấm lần nữa để dừng.";
-  let blob = null, url = null, rec = null, opening = false, holding = false, timer = null, locked = false;
+  let blob = null, url = null, rec = null, opening = false, holding = false, timer = null, locked = false, saved = false;
   const mic = h("button.mic", { type: "button", onclick: () => rec ? rec.stop() : start(false) });
   const info = h("p", { role: "status" }), player = h("div"), box = h("div.rec", null, mic, info, player);
   const retry = h("button.second", { type: "button", onclick: () => start(false) }, "Ghi lại");
@@ -77,6 +77,7 @@ export function recorder() {
   setTimeout(() => attached = true); // sau khi khối ghi âm đã nằm trên trang
   draw();
   return {
+    dirty: () => box.isConnected && !saved && !!(blob || rec), saved: () => saved = true,
     el: box, get: () => blob && !rec && !opening ? {} : null, blob: () => blob, empty: "Bạn chưa ghi âm.",
     actions(send) { row.append(send, retry); return row; },
     busy(v) { locked = v; retry.disabled = v; },

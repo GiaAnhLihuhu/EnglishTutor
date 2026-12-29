@@ -2,6 +2,17 @@
 
 Ghi lại đã làm gì với ứng dụng và vì sao, mới nhất nằm trên. Trở về [[Learning map]]. Ghi chú này nằm trong kho công khai, nên không ghi chuyện riêng của người học ở đây.
 
+## 29/12/2026: Chỉnh bố cục và ô mật khẩu
+
+**Đã làm**
+- Ô mật khẩu nào cũng có nút con mắt để xem mình đang gõ gì. Bấm gửi thì ô tự ẩn lại.
+- Trên laptop, menu nằm sát lề trái và nội dung dàn hết chiều ngang. Màn hình càng rộng thì càng nhiều cột.
+- Menu luôn hiện, kể cả khi đang học, ôn thẻ, làm kiểm tra hay cuộn trang. Trang admin cũng vậy.
+- Bấm menu giữa chừng thì bài học và bài viết vẫn được giữ. Bản ghi âm chưa nộp thì app hỏi lại trước khi rời trang.
+
+**Quyết định**
+- Câu hỏi, thẻ từ và bài giảng vẫn nằm trong khung vừa mắt ở giữa, để dòng chữ không quá dài.
+
 ## 29/12/2026: Giao diện mới, đợt 1
 
 **Đã làm**

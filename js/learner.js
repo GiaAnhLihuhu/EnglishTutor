@@ -1,4 +1,4 @@
-import { h, show, pct, when, toast, say, speaker, lessonHtml } from "./ui.js";
+import { h, show, pct, when, toast, say, speaker, lessonHtml, peek } from "./ui.js";
 import { store, isDemo, queue, flush, waiting, local } from "./store.js";
 import { replay, verdict, buildReview, dueSkills, pick, shuffle, STATUS, NEED } from "./engine.js";
 import { loadIndex, loadAll, loadTopics, vocabItems, poolMaker, findItem, skillInfo } from "./content.js";
@@ -68,7 +68,7 @@ export function home() {
     ...todo.slice(0, 3).map(l => { const r = lastSub(l.id), T = all.get(l.id).task, say = T.kind === "speak"; return rowItem(l.title, r ? "Có góp ý, muốn thì sửa lại" : say ? "Chưa nộp bài nói" : "Chưa nộp bài viết", btn("#/nop/" + l.id, r ? "Sửa lại" : say ? "Ghi âm" : "Viết", "second"), "", say ? "mic" : "but"); })];
   show(
     h("section.banner.hero", null, face(me), h("div", null, h("h1", null, `Chào ${me.name || "bạn"}`), h("p", null, doneN ? `Bạn đã xong ${doneN} trên ${ix.lessons.length} bài` : "Cùng bắt đầu bài đầu tiên nhé")), run > 0 && h("span", { role: "img", "aria-label": `${run} ngày liên tiếp` }, fire(run))),
-    h("div.cols", null, h("div", null,
+    h("div.cols.trio", null, h("div", null,
       n ? h("section.panel.now", null, h("div.line", null, h("div", null, h("p.soft", null, `${cur ? "Đang làm dở" : "Bài tiếp theo"}, module ${n.module}`), h("h2", null, n.title)), dot(n.kind === "test" ? "xong" : "hoc")),
         cur ? h("div.prog", null, h("progress", { max: cur.steps.length, value: cur.pos, "aria-label": `Đã làm ${cur.pos} trên ${cur.steps.length} bước` }), h("b", null, `${cur.pos}/${cur.steps.length}`)) : h("p", null, n.kind === "test" ? "Được bao nhiêu điểm cũng học tiếp được." : due ? "Ôn vài câu bài cũ rồi học bài mới." : "Học mới, luyện tập, rồi tự nói hoặc viết."),
         btn("#/hoc/" + n.id, cur ? "Làm tiếp" : n.kind === "test" ? "Làm bài kiểm tra" : "Bắt đầu học"))
@@ -153,13 +153,13 @@ export function profile(p, saved, out) {
   const openPw = h("button.second", { type: "button", onclick: () => toggle(true) }, "Đổi mật khẩu"), pwBox = pwForm();
   const toggle = on => { pwBox.hidden = !on; openPw.hidden = on; m2.textContent = ""; if (on) p1.focus(); else { p1.value = p2.value = ""; openPw.focus(); } };
   const mine = p.role === "learner" && st && ix ? progressBox() : null;
-  show(h("div.hello", null, face(p), h("div", null, h("h1", null, p.name || "Hồ sơ của bạn"), p.goal && h("p", null, p.goal))), mine,
+  show(h("div.hello", null, face(p), h("div", null, h("h1", null, p.name || "Hồ sơ của bạn"), p.goal && h("p", null, p.goal))), h("div", { class: mine ? "cols half" : "cols one" }, mine && h("div", null, mine), h("div", null,
     h("h2", null, "Cài đặt"),
     h("form.box", { onsubmit: async e => { e.preventDefault(); const v = { name: name.value.trim(), avatar: av, goal: goal.value.trim() }; if (!v.name) return m1.textContent = "Nhập tên của bạn."; b1.disabled = true; m1.textContent = ""; try { await store.saveMe(v); Object.assign(p, v); if (p.role === "learner" && +many.value !== (p.daily_new ?? DAILY)) { await store.setDaily(+many.value); p.daily_new = +many.value; } toast("Đã lưu hồ sơ."); saved(); } catch (x) { m1.textContent = x.message; } b1.disabled = false; } },
       h("label", { htmlFor: "pn" }, "Tên hiển thị"), name, h("fieldset", null, h("legend", null, "Màu đại diện"), h("div.pics", null, pics)), p.role === "learner" && [h("label", { htmlFor: "pg" }, "Mục tiêu học tiếng Anh"), goal, h("label", { htmlFor: "pd" }, "Số từ mới mỗi ngày"), many], p.email && h("p.soft", null, `Email đăng nhập: ${p.email}`), m1, b1),
-    h("div.row", null, !isDemo && openPw, h("button.second", { type: "button", onclick: out }, icon("ra"), "Đăng xuất")), !isDemo && pwBox);
+    h("div.row", null, !isDemo && openPw, h("button.second", { type: "button", onclick: out }, icon("ra"), "Đăng xuất")), !isDemo && pwBox)));
   function pwForm() { return h("form.box", { hidden: true, onsubmit: async e => { e.preventDefault(); if (p1.value !== p2.value) return m2.textContent = "Hai mật khẩu chưa giống nhau."; b2.disabled = true; m2.textContent = ""; try { await store.newPassword(p1.value); p1.value = p2.value = ""; toast("Đã đổi mật khẩu."); toggle(false); } catch (x) { m2.textContent = x.message; } b2.disabled = false; } },
-      h("h2", null, "Đổi mật khẩu"), h("label", { htmlFor: "p1" }, "Mật khẩu mới, ít nhất 8 ký tự"), p1, h("label", { htmlFor: "p2" }, "Nhập lại mật khẩu mới"), p2, m2, h("div.row", null, b2, h("button.quiet", { type: "button", onclick: () => toggle(false) }, "Hủy"))); }
+      h("h2", null, "Đổi mật khẩu"), h("label", { htmlFor: "p1" }, "Mật khẩu mới, ít nhất 8 ký tự"), peek(p1), h("label", { htmlFor: "p2" }, "Nhập lại mật khẩu mới"), peek(p2), m2, h("div.row", null, b2, h("button.quiet", { type: "button", onclick: () => toggle(false) }, "Hủy"))); }
 }
 
 function progressBox() {
@@ -206,11 +206,11 @@ export function review() {
   const due = dueSkills(st), intro = Object.values(st.skills).some(k => k.introduced), bad = st.errors.filter(e => e.state !== "done").length;
   const s = intro && resumeOf("on");
   const go = () => { if (s) return run(s); const o = { id: crypto.randomUUID(), kind: "review", lesson: "on", steps: buildReview(st, pool, 10, 6).map(x => ({ mode: "review", x })), pos: 0 }; begin(o); run(o); };
-  show(h("h1", null, "Ôn tập"), cards.hubTop(),
+  show(h("h1", null, "Ôn tập"), h("div.cols.half", null, h("div", null, cards.hubTop()),
     h("ul.rows.panel", null,
       intro && rowItem("Bài cũ", s ? `Đang ôn dở, đã làm ${s.pos}/${s.steps.length} câu` : due.length ? `${due.length} phần đến lượt ôn` : "Chưa có phần nào đến lượt, vẫn ôn thêm được", h("button.second", { type: "button", onclick: go }, s ? "Ôn tiếp" : "Ôn bài")),
       cards.weakRow(rowItem),
-      rowItem("Sổ lỗi", bad ? `${bad} lỗi cần luyện` : "Chưa có lỗi nào cần luyện", btn("#/loi", "Xem lỗi", "second"))),
+      rowItem("Sổ lỗi", bad ? `${bad} lỗi cần luyện` : "Chưa có lỗi nào cần luyện", btn("#/loi", "Xem lỗi", "second")))),
     intro && h("details.more", null, h("summary", null, "Mức độ nhớ từng phần"), skillList(st)));
 }
 export function skillList(st, admin) {
@@ -310,13 +310,15 @@ export function subCard(s, extra) {
 
 // Bài nộp gần nhất của một bài học, nếu có góp ý, mở thẳng chỗ sửa lại.
 const fixBtn = s => verdict(s) === "redo" && lastSub(s.lesson) === s && btn("#/nop/" + s.lesson, s.kind === "speak" ? "Ghi âm lại bài này" : "Sửa lại bài này");
+let field;
+// Bản ghi âm chưa nộp chỉ nằm trên trang này. Bài viết thì đã có bản nháp tự lưu.
+export const unsaved = () => !!field?.dirty?.();
 export function task(id) {
   const L = all.get(id); if (!L?.task || !(st.lessons[id] || st.tests[id])) return location.hash = "#/";
   const T = L.task, prev = lastSub(id), key = `nhap.${me.id}.${id}`;
   const checks = T.need.map(n => h("label.check", null, h("input", { type: "checkbox" }), n));
   const msg = h("p.hint", { role: "status" });
   const send = h("button.main", { type: "submit" }, "Nộp bài");
-  let field;
   if (T.kind === "write") {
     const count = h("span.soft"), ta = h("textarea.in", { rows: 8, lang: "en", spellcheck: false, autocapitalize: "sentences", "aria-label": "Bài viết", value: local.read(key, "") || (prev && verdict(prev) === "redo" ? prev.body : "") });
     const upd = () => { const n = ta.value.trim().split(/\s+/).filter(Boolean).length; count.textContent = `${n} từ${T.min ? `, nên có ít nhất ${T.min} từ` : ""}`; local.write(key, ta.value); };
@@ -335,7 +337,7 @@ export function task(id) {
       try {
         const skills = L.kind === "test" ? L.tests : [L.skill];
         const sub = await store.addSub({ id: crypto.randomUUID(), learner_id: me.id, lesson: id, kind: T.kind, prompt: T.q, criteria: T.need, skills, body: "", ...v }, blob);
-        subs.push(sub); local.drop(key); calc(); toast("Đã nộp bài."); askAi(sub); location.hash = "#/da-lam/nop";
+        subs.push(sub); local.drop(key); calc(); field.saved?.(); toast("Đã nộp bài."); askAi(sub); if (location.hash === "#/nop/" + id) location.hash = "#/da-lam/nop";
       } catch (err) { console.warn(err); send.disabled = false; send.textContent = "Nộp bài"; field.busy?.(false); msg.textContent = "Chưa nộp được. Kiểm tra mạng rồi bấm Nộp bài lần nữa."; }
     } }, T.kind === "speak" && h("div", null, h("b", null, "Nhớ có đủ các ý này"), h("ul", null, T.need.map(n => h("li", null, n)))), field.el, T.kind === "write" && h("fieldset", null, h("legend", null, "Tự soát trước khi nộp"), checks), !isDemo && h("p.soft", null, "Bài nộp được gửi cho Google Gemini để chấm. Đừng ghi địa chỉ, số điện thoại hay thông tin riêng tư."), msg, field.actions ? field.actions(send) : send));
 }
