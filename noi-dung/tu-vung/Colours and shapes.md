@@ -1,7 +1,7 @@
 ---
 id: A1.03
 title: Màu sắc và hình dạng
-duyet: false
+duyet: true
 ---
 # Colours and shapes
 

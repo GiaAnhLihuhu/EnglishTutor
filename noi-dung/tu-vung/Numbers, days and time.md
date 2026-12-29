@@ -1,7 +1,7 @@
 ---
 id: A1.02
 title: Số, ngày và giờ
-duyet: false
+duyet: true
 ---
 # Numbers, days and time
 

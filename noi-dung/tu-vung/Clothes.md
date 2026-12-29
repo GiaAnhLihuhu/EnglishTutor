@@ -1,7 +1,7 @@
 ---
 id: A1.04
 title: Quần áo
-duyet: false
+duyet: true
 ---
 # Clothes
 
